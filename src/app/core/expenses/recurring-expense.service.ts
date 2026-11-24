@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
+  runTransaction,
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
@@ -14,13 +15,10 @@ import { firestore } from '../firebase/firebase.client';
 import {
   RecurringExpenseDraft,
   RecurringExpenseSchedule,
-  dateKey,
+  buildDueRecurringExpenses,
   nextOccurrenceOnOrAfter,
-  nextRecurringDate,
   normalizeRecurringExpenseSchedule,
 } from './recurring-expense.model';
-
-const MAX_OCCURRENCES_PER_SYNC = 400;
 
 @Injectable({ providedIn: 'root' })
 export class RecurringExpenseService {
@@ -67,9 +65,7 @@ export class RecurringExpenseService {
     );
     const batch = writeBatch(firestore);
 
-    const nextOccurrence = this.appendDueExpenseWrites(
-      batch,
-      userId,
+    const { expenses, nextOccurrenceAt } = buildDueRecurringExpenses(
       {
         id: scheduleReference.id,
         ...draft,
@@ -81,9 +77,17 @@ export class RecurringExpenseService {
       endOfLocalDay(new Date()),
     );
 
+    for (const { date, draft: expense } of expenses) {
+      batch.set(this.expenseReference(userId, scheduleReference.id, date), {
+        ...expense,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
     batch.set(scheduleReference, {
       ...draft,
-      nextOccurrenceAt: Timestamp.fromDate(nextOccurrence),
+      nextOccurrenceAt,
       active: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -103,25 +107,48 @@ export class RecurringExpenseService {
         continue;
       }
 
-      const batch = writeBatch(firestore);
       const scheduleReference = doc(
         firestore,
         `users/${userId}/recurring-expenses/${schedule.id}`,
       );
 
-      const nextOccurrence = this.appendDueExpenseWrites(
-        batch,
-        userId,
-        schedule,
-        today,
-      );
-      batch.update(scheduleReference, {
-        transactionType: schedule.transactionType,
-        paymentMethod: schedule.paymentMethod,
-        nextOccurrenceAt: Timestamp.fromDate(nextOccurrence),
-        updatedAt: serverTimestamp(),
+      await runTransaction(firestore, async (transaction) => {
+        const snapshot = await transaction.get(scheduleReference);
+        if (!snapshot.exists()) {
+          return;
+        }
+
+        const current = normalizeRecurringExpenseSchedule(snapshot.id, snapshot.data());
+        if (!current.active || current.nextOccurrenceAt.toDate() > today) {
+          return;
+        }
+
+        const { expenses, nextOccurrenceAt } = buildDueRecurringExpenses(current, today);
+        // A schedule saved by an older client can point at an expense it already generated.
+        const occurrences = await Promise.all(
+          expenses.map(async ({ date, draft }) => ({
+            draft,
+            snapshot: await transaction.get(this.expenseReference(userId, current.id, date)),
+          })),
+        );
+
+        for (const { draft, snapshot } of occurrences) {
+          if (!snapshot.exists()) {
+            transaction.set(snapshot.ref, {
+              ...draft,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+        transaction.update(scheduleReference, {
+          currency: current.currency,
+          transactionType: current.transactionType,
+          paymentMethod: current.paymentMethod,
+          nextOccurrenceAt,
+          updatedAt: serverTimestamp(),
+        });
       });
-      await batch.commit();
     }
   }
 
@@ -134,26 +161,38 @@ export class RecurringExpenseService {
       firestore,
       `users/${userId}/recurring-expenses/${schedule.id}`,
     );
-    const batch = writeBatch(firestore);
-    const update: Record<string, unknown> = {
-      active,
-      transactionType: schedule.transactionType,
-      paymentMethod: schedule.paymentMethod,
-      updatedAt: serverTimestamp(),
-    };
+    await runTransaction(firestore, async (transaction) => {
+      const snapshot = await transaction.get(scheduleReference);
+      if (!snapshot.exists()) {
+        return;
+      }
 
-    if (active) {
-      update['nextOccurrenceAt'] = Timestamp.fromDate(
-        nextOccurrenceOnOrAfter(
-          schedule.startDate.toDate(),
+      const current = normalizeRecurringExpenseSchedule(snapshot.id, snapshot.data());
+      if (current.active === active) {
+        return;
+      }
+
+      let nextOccurrenceAt = current.nextOccurrenceAt;
+      if (active) {
+        const resumeDate = nextOccurrenceOnOrAfter(
+          current.startDate.toDate(),
           new Date(),
-          schedule.frequency,
-        ),
-      );
-    }
+          current.frequency,
+        );
+        if (resumeDate > nextOccurrenceAt.toDate()) {
+          nextOccurrenceAt = Timestamp.fromDate(resumeDate);
+        }
+      }
 
-    batch.update(scheduleReference, update);
-    await batch.commit();
+      transaction.update(scheduleReference, {
+        active,
+        currency: current.currency,
+        transactionType: current.transactionType,
+        paymentMethod: current.paymentMethod,
+        nextOccurrenceAt,
+        updatedAt: serverTimestamp(),
+      });
+    });
   }
 
   async deleteSchedule(userId: string, scheduleId: string): Promise<void> {
@@ -162,46 +201,8 @@ export class RecurringExpenseService {
     );
   }
 
-  private appendDueExpenseWrites(
-    batch: ReturnType<typeof writeBatch>,
-    userId: string,
-    schedule: RecurringExpenseSchedule,
-    throughDate: Date,
-  ): Date {
-    let occurrence = schedule.nextOccurrenceAt.toDate();
-    const anchorDay = schedule.startDate.toDate().getDate();
-    let generated = 0;
-
-    while (
-      occurrence <= throughDate &&
-      generated < MAX_OCCURRENCES_PER_SYNC
-    ) {
-      const occurrenceKey = dateKey(occurrence);
-      const expenseReference = doc(
-        firestore,
-        `users/${userId}/expenses/recurring_${schedule.id}_${occurrenceKey}`,
-      );
-
-      batch.set(expenseReference, {
-        description: schedule.description,
-        amountCents: schedule.amountCents,
-        category: schedule.category,
-        transactionType: schedule.transactionType,
-        paymentMethod: schedule.paymentMethod,
-        occurredAt: Timestamp.fromDate(occurrence),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      occurrence = nextRecurringDate(
-        occurrence,
-        schedule.frequency,
-        anchorDay,
-      );
-      generated += 1;
-    }
-
-    return occurrence;
+  private expenseReference(userId: string, scheduleId: string, date: string) {
+    return doc(firestore, `users/${userId}/expenses/recurring_${scheduleId}_${date}`);
   }
 }
 

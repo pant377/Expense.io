@@ -1,6 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 
 import {
+  buildDueRecurringExpenses,
   dateKey,
   nextOccurrenceOnOrAfter,
   nextRecurringDate,
@@ -49,5 +50,39 @@ describe('recurring expense dates', () => {
 
     expect(schedule.transactionType).toBe('expense');
     expect(schedule.paymentMethod).toBeNull();
+    expect(schedule.currency).toBe('EUR');
+    const { expenses } = buildDueRecurringExpenses(schedule, timestamp.toDate());
+    expect(expenses[0].draft.currency).toBe('EUR');
+  });
+
+  it('carries the original currency into each due transaction', () => {
+    const startDate = Timestamp.fromDate(new Date(2026, 0, 31, 12));
+    const schedule = normalizeRecurringExpenseSchedule('salary', {
+      description: 'Salary',
+      amountCents: 200_000,
+      category: 'Other',
+      transactionType: 'income',
+      paymentMethod: 'bankTransfer',
+      currency: 'USD',
+      frequency: 'monthly',
+      startDate,
+      nextOccurrenceAt: startDate,
+      active: true,
+      createdAt: startDate,
+      updatedAt: startDate,
+    });
+
+    const { expenses, nextOccurrenceAt } = buildDueRecurringExpenses(
+      schedule,
+      new Date(2026, 1, 28, 23),
+    );
+
+    expect(expenses.map(({ date }) => date)).toEqual(['2026-01-31', '2026-02-28']);
+    for (const { draft } of expenses) {
+      expect(draft.currency).toBe('USD');
+      expect(draft.amountCents).toBe(200_000);
+      expect(draft.transactionType).toBe('income');
+    }
+    expect(dateKey(nextOccurrenceAt.toDate())).toBe('2026-03-31');
   });
 });

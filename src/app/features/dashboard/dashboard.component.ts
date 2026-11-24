@@ -4,9 +4,11 @@ import {
   Component,
   DestroyRef,
   HostListener,
+  Injector,
+  afterNextRender,
+  effect,
   inject,
   signal,
-  effect,
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -118,7 +120,6 @@ interface PdfTextItem {
 }
 
 type DashboardSection =
-  | 'summary'
   | 'transaction'
   | 'limits'
   | 'analytics'
@@ -190,6 +191,7 @@ export class DashboardComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly language = inject(LanguageService);
   readonly theme = inject(ThemeService);
+  private readonly injector = inject(Injector);
 
   readonly customCategories = signal<string[]>([]);
   get allCategories(): string[] {
@@ -1235,6 +1237,15 @@ export class DashboardComponent {
     }
   }
 
+  openBalanceSettings(): void {
+    this.openSettings();
+    afterNextRender(() => {
+      const title = document.getElementById('balance-settings-title');
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView({ block: 'nearest' });
+    }, { injector: this.injector });
+  }
+
   openDeleteAccount(): void {
     this.settingsOpen.set(false);
     this.accountDeleteError.set('');
@@ -1558,6 +1569,7 @@ export class DashboardComponent {
         paymentMethod: this.t('export.paymentMethod'),
         date: this.t('export.date'),
         createdAt: this.t('export.createdAt'),
+        currency: this.t('expense.currency'),
       },
       (category) => this.categoryLabel(category),
       (type) => this.transactionTypeLabel(type),
@@ -1617,6 +1629,17 @@ export class DashboardComponent {
 
   isSectionCollapsed(section: DashboardSection): boolean {
     return this.collapsedSections().has(section);
+  }
+
+  jumpToSection(section: DashboardSection, element: HTMLElement): void {
+    if (this.isSectionCollapsed(section)) {
+      this.toggleSection(section);
+    }
+
+    afterNextRender(() => {
+      element.focus({ preventScroll: true });
+      element.scrollIntoView({ block: 'start' });
+    }, { injector: this.injector });
   }
 
   toggleSection(section: DashboardSection): void {
@@ -2269,7 +2292,7 @@ export class DashboardComponent {
     return new Date(date.getTime() - timezoneOffset).toISOString().slice(0, 10);
   }
 
-  private today(): string {
+  protected today(): string {
     const now = new Date();
     const timezoneOffset = now.getTimezoneOffset() * 60_000;
     return new Date(now.getTime() - timezoneOffset).toISOString().slice(0, 10);

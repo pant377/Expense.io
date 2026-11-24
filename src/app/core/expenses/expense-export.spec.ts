@@ -19,7 +19,7 @@ describe('buildExpenseCsv', () => {
     };
 
     const csv = buildExpenseCsv(
-      [expense],
+      [expense, { ...expense, id: 'expense-2', currency: 'USD' }],
       {
         description: 'Description',
         amount: 'Amount',
@@ -28,6 +28,7 @@ describe('buildExpenseCsv', () => {
         paymentMethod: 'Payment method',
         date: 'Date',
         createdAt: 'Created',
+        currency: 'Currency',
       },
       () => 'Food',
       () => 'Expense',
@@ -41,6 +42,13 @@ describe('buildExpenseCsv', () => {
     expect(csv).toContain('"Expense"');
     expect(csv).toContain('"Card"');
     expect(csv).toContain('"2026-06-13"');
+    const [header, euroRow, dollarRow] = csv.split('\r\n');
+    expect(header).toBe(
+      '\uFEFF"Description","Amount","Category","Type","Payment method","Date","Created","Currency"',
+    );
+    expect(euroRow.endsWith(',"EUR"')).toBeTrue();
+    expect(dollarRow).toContain(',"12.34",');
+    expect(dollarRow.endsWith(',"USD"')).toBeTrue();
   });
 
   it('neutralizes values that spreadsheet apps could treat as formulas', () => {
@@ -67,6 +75,7 @@ describe('buildExpenseCsv', () => {
         paymentMethod: 'Payment method',
         date: 'Date',
         createdAt: 'Created',
+        currency: 'Currency',
       },
       () => 'Other',
       () => 'Income',

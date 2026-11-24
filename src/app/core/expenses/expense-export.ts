@@ -8,6 +8,7 @@ export interface ExpenseCsvLabels {
   paymentMethod: string;
   date: string;
   createdAt: string;
+  currency: string;
 }
 
 export function buildExpenseCsv(
@@ -26,6 +27,7 @@ export function buildExpenseCsv(
       labels.paymentMethod,
       labels.date,
       labels.createdAt,
+      labels.currency,
     ],
     ...expenses.map((expense) => [
       expense.description,
@@ -35,6 +37,7 @@ export function buildExpenseCsv(
       paymentMethodLabel(expense.paymentMethod),
       localDateKey(expense.occurredAt.toDate()),
       (expense.createdAt?.toDate?.() ?? expense.occurredAt.toDate()).toISOString(),
+      expense.currency,
     ]),
   ];
 

@@ -73,45 +73,45 @@
         </div>
       </header>
 
-      <section class="welcome" [class.section-collapsed]="isSectionCollapsed('summary')">
+      <section class="welcome" aria-labelledby="dashboard-title">
         <div class="welcome-copy">
-          <!-- <button
-            class="section-toggle"
-            type="button"
-            [class.collapsed]="isSectionCollapsed('summary')"
-            [attr.aria-expanded]="!isSectionCollapsed('summary')"
-            aria-controls="summary-content"
-            [attr.aria-label]="
-              isSectionCollapsed('summary')
-                ? t('dashboard.expandSection')
-                : t('dashboard.collapseSection')
-            "
-            [attr.title]="
-              isSectionCollapsed('summary')
-                ? t('dashboard.expandSection')
-                : t('dashboard.collapseSection')
-            "
-            (click)="toggleSection('summary')"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="m6 9 6 6 6-6"></path>
-            </svg>
-          </button> -->
-          <p class="eyebrow">{{ t('dashboard.overviewEyebrow') }}</p>
-          <h1>
+          <time class="eyebrow" [attr.datetime]="today()">
+            {{ today() | date: 'EEEE, d MMMM' : undefined : language.locale() }}
+          </time>
+          <h1 id="dashboard-title">
             {{ t('dashboard.greeting') }},
             {{ vm.user.displayName?.split(' ')?.[0] || t('dashboard.there') }}.
           </h1>
-          <p>{{ t('dashboard.overviewDescription') }}</p>
         </div>
 
-        @if (!isSectionCollapsed('summary')) {
-        <div
-          id="summary-content"
-          class="summary-grid section-content"
-          [attr.aria-label]="t('dashboard.summaryAria')"
-        >
+        <nav class="dashboard-shortcuts" [attr.aria-label]="t('dashboard.quickLinks')">
+          <button
+            class="button button-primary"
+            type="button"
+            (click)="jumpToSection('transaction', transactionSection)"
+          >
+            <span aria-hidden="true">+</span>
+            {{ t('expense.newEyebrow') }}
+          </button>
+          <button class="button button-secondary" type="button" (click)="jumpToSection('activity', activitySection)">
+            {{ t('expense.activity') }}
+          </button>
+          <button class="button button-secondary" type="button" (click)="jumpToSection('analytics', analyticsSection)">
+            {{ t('dashboard.analyticsShortcut') }}
+          </button>
+        </nav>
+
+        <div class="summary-grid" role="group" [attr.aria-label]="t('dashboard.summaryAria')">
           <article class="summary-card primary-summary">
+            <span>{{ t('dashboard.netBalanceThisMonth') }}</span>
+            <strong [class.balance-negative]="vm.monthBalanceCents < 0">
+              {{
+                vm.monthBalanceCents / 100
+                  | currency: vm.limits.baseCurrency : 'symbol' : '1.2-2' : language.locale()
+              }}
+            </strong>
+          </article>
+          <article class="summary-card">
             <span>{{ t('dashboard.totalIncomeEver') }}</span>
             <strong>
               {{
@@ -119,7 +119,6 @@
                   | currency: vm.limits.baseCurrency : 'symbol' : '1.2-2' : language.locale()
               }}
             </strong>
-            <small>{{ t('dashboard.liveTotal') }}</small>
           </article>
           <article class="summary-card">
             <span>{{ t('dashboard.totalSpendEver') }}</span>
@@ -129,22 +128,8 @@
                   | currency: vm.limits.baseCurrency : 'symbol' : '1.2-2' : language.locale()
               }}
             </strong>
-            <small>{{ t('dashboard.liveTotal') }}</small>
           </article>
           <article class="summary-card">
-            <span>{{ t('dashboard.netBalanceThisMonth') }}</span>
-            <strong
-              [class.positive-money]="vm.monthBalanceCents > 0"
-              [class.negative-money]="vm.monthBalanceCents < 0"
-            >
-              {{
-                vm.monthBalanceCents / 100
-                  | currency: vm.limits.baseCurrency : 'symbol' : '1.2-2' : language.locale()
-              }}
-            </strong>
-            <small>{{ t('dashboard.liveTotal') }}</small>
-          </article>
-          <article class="summary-card estimated-balance-summary">
             <span>{{ t('balance.estimated') }}</span>
             @if (vm.estimatedBalanceCents !== null) {
               <strong
@@ -160,21 +145,22 @@
                 {{ t('balance.afterDate', { date: formatDateKey(vm.balanceBaseline.effectiveDate) }) }}
               </small>
             } @else {
-              <strong class="muted-money">--</strong>
-              <small>{{ t('balance.noBaseline') }}</small>
+              <button class="set-balance-button" type="button" (click)="openBalanceSettings()">
+                {{ t('balance.noBaseline') }}
+              </button>
             }
           </article>
         </div>
-        }
       </section>
 
-      <section
-        class="primary-workspace"
-        [class.guardrails-hidden]="!vm.limits.showOnDashboard"
-      >
+      <div class="primary-workspace">
+        <div class="entry-panel">
         <aside
+          #transactionSection
           class="expense-form-card collapsible-card"
           [class.section-collapsed]="isSectionCollapsed('transaction')"
+          aria-labelledby="transaction-title"
+          tabindex="-1"
         >
           <button
             class="section-toggle"
@@ -200,8 +186,7 @@
           </button>
           <div class="expense-form-heading">
             <div>
-              <p class="eyebrow">{{ t('expense.newEyebrow') }}</p>
-              <h2>
+              <h2 id="transaction-title">
                 {{
                   expenseForm.controls.transactionType.value === 'income'
                     ? t('expense.addIncome')
@@ -212,7 +197,7 @@
             @if (!isSectionCollapsed('transaction')) {
             <input
               #statementPdfInput
-              class="visually-hidden"
+              hidden
               type="file"
               accept="application/pdf,.pdf"
               (change)="selectStatementPdf($event)"
@@ -265,15 +250,10 @@
                 aria-labelledby="transaction-type-label"
               >
                 @for (type of transactionTypes; track type) {
-                  <button
-                    type="button"
-                    role="radio"
-                    [class.active]="expenseForm.controls.transactionType.value === type"
-                    [attr.aria-checked]="expenseForm.controls.transactionType.value === type"
-                    (click)="expenseForm.controls.transactionType.setValue(type)"
-                  >
-                    {{ transactionTypeLabel(type) }}
-                  </button>
+                  <label>
+                    <input class="sr-only" type="radio" formControlName="transactionType" [value]="type">
+                    <span>{{ transactionTypeLabel(type) }}</span>
+                  </label>
                 }
               </div>
             </div>
@@ -344,7 +324,7 @@
                       "
                     >
                   </div>
-                  <select class="currency-select" formControlName="currency" aria-label="Currency">
+                  <select class="currency-select" formControlName="currency" [attr.aria-label]="t('expense.currency')">
                     @for (curr of currencies; track curr) {
                       <option [value]="curr">{{ curr }}</option>
                     }
@@ -728,12 +708,408 @@
         }
       </section>
       }
-      </section>
+        </div>
 
       <section
+        #activitySection
+        class="expense-list-card activity-card collapsible-card"
+        [class.section-collapsed]="isSectionCollapsed('activity')"
+        aria-labelledby="expenses-title"
+        tabindex="-1"
+      >
+          <button
+            class="section-toggle"
+            type="button"
+            [class.collapsed]="isSectionCollapsed('activity')"
+            [attr.aria-expanded]="!isSectionCollapsed('activity')"
+            aria-controls="activity-content"
+            [attr.aria-label]="
+              isSectionCollapsed('activity')
+                ? t('dashboard.expandSection')
+                : t('dashboard.collapseSection')
+            "
+            [attr.title]="
+              isSectionCollapsed('activity')
+                ? t('dashboard.expandSection')
+                : t('dashboard.collapseSection')
+            "
+            (click)="toggleSection('activity')"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </button>
+          <div class="list-header">
+            <div>
+              <h2 id="expenses-title">{{ t('expense.recent') }}</h2>
+            </div>
+            @if (!isSectionCollapsed('activity')) {
+            <div class="activity-actions">
+              <button
+                class="activity-tool-button filter-toggle-button"
+                type="button"
+                [disabled]="!vm.expenses.length"
+                [class.active]="expenseFiltersOpen()"
+                [attr.aria-expanded]="expenseFiltersOpen()"
+                aria-controls="expense-filter-panel"
+                (click)="toggleExpenseFilters()"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M4 5h16l-6 7v5l-4 2v-7Z"></path>
+                </svg>
+                <span>
+                  {{ expenseFiltersOpen() ? t('expense.hideFilters') : t('expense.showFilters') }}
+                </span>
+              </button>
+
+              <details #activityMoreMenu class="activity-more-menu">
+                <summary
+                  class="activity-tool-button"
+                  [attr.aria-label]="t('common.moreActions')"
+                  [attr.title]="t('common.moreActions')"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <circle cx="5" cy="12" r="1"></circle>
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="19" cy="12" r="1"></circle>
+                  </svg>
+                </summary>
+                <div class="activity-more-menu-panel">
+                  <button
+                    class="activity-tool-button activity-menu-action"
+                    type="button"
+                    (click)="activityMoreMenu.open = false; openRecurringExpenses()"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M20 7h-5V2"></path>
+                      <path d="M20 7a8 8 0 1 0 1.4 8"></path>
+                    </svg>
+                    <span>{{ t('recurring.manage') }}</span>
+                  </button>
+                  <button
+                    class="activity-tool-button activity-menu-action"
+                    type="button"
+                    [disabled]="!vm.filteredExpenses.length"
+                    (click)="activityMoreMenu.open = false; exportExpenses(vm.filteredExpenses)"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M12 3v12"></path>
+                      <path d="m7 10 5 5 5-5"></path>
+                      <path d="M5 21h14"></path>
+                    </svg>
+                    <span>{{ t('export.csv') }}</span>
+                  </button>
+                </div>
+              </details>
+            </div>
+            }
+          </div>
+
+          @if (!isSectionCollapsed('activity')) {
+          <div id="activity-content" class="section-content">
+          @if (loadError()) {
+            <app-dismissible-message
+              [message]="loadError()"
+              [dismissLabel]="t('common.dismissMessage')"
+              (dismissed)="loadError.set('')"
+            />
+          }
+
+          @if (vm.expenses.length && expenseFiltersOpen()) {
+            <div
+              id="expense-filter-panel"
+              class="expense-list-filters"
+              [attr.aria-label]="t('expense.filtersAria')"
+            >
+              <label class="expense-filter-control expense-search-control">
+                <span>{{ t('expense.search') }}</span>
+                <input
+                  type="search"
+                  [value]="vm.expenseListFilters.search"
+                  [placeholder]="t('expense.searchPlaceholder')"
+                  (input)="updateExpenseSearch($any($event.target).value)"
+                >
+              </label>
+
+              <label class="expense-filter-control">
+                <span>{{ t('expense.filterCategory') }}</span>
+                <select
+                  [value]="vm.expenseListFilters.category"
+                  (change)="updateExpenseListCategory($any($event.target).value)"
+                >
+                  <option value="All">{{ categoryLabel('All') }}</option>
+                  @for (category of allCategories; track category) {
+                    <option [value]="category">{{ categoryLabel(category) }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="expense-filter-control">
+                <span>{{ t('expense.filterType') }}</span>
+                <select
+                  [value]="vm.expenseListFilters.transactionType"
+                  (change)="updateExpenseListTransactionType($any($event.target).value)"
+                >
+                  <option value="All">{{ transactionTypeLabel('All') }}</option>
+                  @for (type of transactionTypes; track type) {
+                    <option [value]="type">{{ transactionTypeLabel(type) }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="expense-filter-control">
+                <span>{{ t('expense.filterPaymentMethod') }}</span>
+                <select
+                  [value]="vm.expenseListFilters.paymentMethod"
+                  (change)="updateExpenseListPaymentMethod($any($event.target).value)"
+                >
+                  <option value="All">{{ paymentMethodLabel('All') }}</option>
+                  @for (method of paymentMethods; track method) {
+                    <option [value]="method">{{ paymentMethodLabel(method) }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="expense-filter-control">
+                <span>{{ t('expense.dateFrom') }}</span>
+                <input
+                  type="date"
+                  [value]="vm.expenseListFilters.dateFrom"
+                  [attr.max]="vm.expenseListFilters.dateTo || null"
+                  (change)="updateExpenseDateFrom($any($event.target).value)"
+                >
+              </label>
+
+              <label class="expense-filter-control">
+                <span>{{ t('expense.dateTo') }}</span>
+                <input
+                  type="date"
+                  [value]="vm.expenseListFilters.dateTo"
+                  [attr.min]="vm.expenseListFilters.dateFrom || null"
+                  (change)="updateExpenseDateTo($any($event.target).value)"
+                >
+              </label>
+
+              @if (vm.hasExpenseListFilters) {
+                <button
+                  class="clear-expense-filters"
+                  type="button"
+                  (click)="clearExpenseListFilters()"
+                >
+                  {{ t('expense.clearFilters') }}
+                </button>
+              }
+            </div>
+          }
+
+          @if (vm.expensePagination.totalItems) {
+            <div class="expense-list">
+              @for (expense of vm.expensePagination.items; track expense.id) {
+                <article
+                  class="expense-item"
+                  [attr.data-type]="expense.transactionType"
+                  [class.income-transaction]="expense.transactionType === 'income'"
+                >
+                  <div class="category-icon" [attr.data-category]="expense.category">
+                    <app-category-icon [category]="expense.category" />
+                  </div>
+                  <div class="expense-copy">
+                    <strong>{{ expense.description }}</strong>
+                    <div class="transaction-metadata">
+                      <span
+                        class="transaction-badge type-badge"
+                        [attr.data-type]="expense.transactionType"
+                      >
+                        {{ transactionTypeLabel(expense.transactionType) }}
+                      </span>
+                      <span
+                        class="transaction-badge category-badge"
+                        [attr.data-category]="expense.category"
+                      >
+                        {{ categoryLabel(expense.category) }}
+                      </span>
+                      <span
+                        class="transaction-badge payment-badge"
+                        [attr.data-payment]="expense.paymentMethod ?? 'unspecified'"
+                      >
+                        {{ paymentMethodLabel(expense.paymentMethod) }}
+                      </span>
+                      <span class="transaction-date">
+                        {{
+                          timestampToDate(expense.occurredAt)
+                          | date: 'd MMM y' : undefined : language.locale()
+                        }}
+                      </span>
+                      @if (expensePhotoUrl(expense); as photoUrl) {
+                        <a
+                          class="expense-photo-link"
+                          [href]="photoUrl"
+                          target="_blank"
+                          rel="noopener"
+                          [attr.aria-label]="
+                            t('expense.photoViewAria', {
+                              description: expense.description
+                            })
+                          "
+                        >
+                          <img
+                            [src]="photoUrl"
+                            [alt]="expense.photoFileName ?? t('expense.photo')"
+                          >
+                          <span>{{ t('expense.photoView') }}</span>
+                        </a>
+                      }
+                    </div>
+                  </div>
+                  <strong
+                    class="expense-amount"
+                    [class.income-amount]="expense.transactionType === 'income'"
+                  >
+                    {{ expense.transactionType === 'income' ? '+' : '-' }}
+                    {{
+                      expense.amountCents / 100
+                        | currency: expense.currency : 'symbol' : '1.2-2' : language.locale()
+                    }}
+                  </strong>
+                  <div class="expense-item-actions">
+                    <button
+                      class="edit-expense-button"
+                      type="button"
+                      [attr.aria-label]="
+                        t('expense.editAria', { description: expense.description })
+                      "
+                      (click)="openEditExpense(expense)"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                      </svg>
+                    </button>
+                    <button
+                      class="delete-button"
+                      type="button"
+                      [attr.aria-label]="
+                        t('expense.deleteAria', { description: expense.description })
+                      "
+                      (click)="requestDelete(expense)"
+                    >
+                      <span aria-hidden="true">&times;</span>
+                    </button>
+                  </div>
+                </article>
+              }
+            </div>
+
+            <div class="expense-pagination">
+              <p>
+                {{ t('expense.showing') }}
+                <strong>
+                  {{ vm.expensePagination.startItem }}-{{ vm.expensePagination.endItem }}
+                </strong>
+                {{ t('expense.of') }} {{ vm.expensePagination.totalItems }}
+              </p>
+
+              <div class="rows-per-page-container">
+                <span class="rows-select-label" aria-hidden="true">{{ t('expense.rowsPerPage') }}</span>
+                <select
+                  id="rows-select"
+                  class="rows-select"
+                  [value]="expensePageSize()"
+                  (change)="changePageSize($any($event.target).value)"
+                  [attr.aria-label]="t('expense.rowsPerPage')"
+                >
+                  <option [value]="5">5</option>
+                  <option [value]="10">10</option>
+                  <option [value]="15">15</option>
+                </select>
+              </div>
+
+              @if (vm.expensePagination.totalPages > 1) {
+                <nav
+                  class="pagination-controls"
+                  [attr.aria-label]="t('expense.pagesAria')"
+                >
+                  <button
+                    class="pagination-button pagination-arrow"
+                    type="button"
+                    [attr.aria-label]="t('expense.previousPage')"
+                    [disabled]="vm.expensePagination.currentPage === 1"
+                    (click)="goToExpensePage(vm.expensePagination.currentPage - 1)"
+                  >
+                    <span aria-hidden="true">&lsaquo;</span>
+                  </button>
+
+                  @for (control of vm.expensePagination.controls; track control.key) {
+                    @if (control.page !== null) {
+                      <button
+                        class="pagination-button pagination-page-button"
+                        type="button"
+                        [class.active]="control.page === vm.expensePagination.currentPage"
+                        [attr.aria-current]="
+                          control.page === vm.expensePagination.currentPage ? 'page' : null
+                        "
+                        [attr.aria-label]="t('expense.goToPage', { page: control.page })"
+                        (click)="goToExpensePage(control.page)"
+                      >
+                        {{ control.label }}
+                      </button>
+                    } @else {
+                      <span class="pagination-ellipsis" aria-hidden="true">
+                        {{ control.label }}
+                      </span>
+                    }
+                  }
+
+                  <span class="mobile-page-status" aria-hidden="true">
+                    {{ vm.expensePagination.currentPage }} / {{ vm.expensePagination.totalPages }}
+                  </span>
+
+                  <button
+                    class="pagination-button pagination-arrow"
+                    type="button"
+                    [attr.aria-label]="t('expense.nextPage')"
+                    [disabled]="
+                      vm.expensePagination.currentPage === vm.expensePagination.totalPages
+                    "
+                    (click)="goToExpensePage(vm.expensePagination.currentPage + 1)"
+                  >
+                    <span aria-hidden="true">&rsaquo;</span>
+                  </button>
+                </nav>
+              }
+            </div>
+          } @else if (vm.expenses.length && !loadError()) {
+            <div class="empty-state filtered-empty-state">
+              <span aria-hidden="true">0</span>
+              <h3>{{ t('expense.noMatchesTitle') }}</h3>
+              <p>{{ t('expense.noMatchesDescription') }}</p>
+              <button
+                class="button button-secondary"
+                type="button"
+                (click)="clearExpenseListFilters()"
+              >
+                {{ t('expense.clearFilters') }}
+              </button>
+            </div>
+          } @else if (!loadError()) {
+            <div class="empty-state">
+              <span aria-hidden="true">{{ currencySymbol(vm.limits.baseCurrency) }}</span>
+              <h3>{{ t('expense.emptyTitle') }}</h3>
+              <p>{{ t('expense.emptyDescription') }}</p>
+            </div>
+          }
+          </div>
+          }
+      </section>
+
+      </div>
+
+      <section
+        #analyticsSection
         class="analytics-card collapsible-card"
         [class.section-collapsed]="isSectionCollapsed('analytics')"
         aria-labelledby="analytics-title"
+        tabindex="-1"
         [attr.data-transaction-type]="vm.analyticsFilters.transactionType"
         [attr.data-period-mode]="vm.analyticsFilters.mode"
       >
@@ -1321,437 +1697,6 @@
         }
       </section>
 
-      <section
-        class="expense-list-card activity-card collapsible-card"
-        [class.section-collapsed]="isSectionCollapsed('activity')"
-        aria-labelledby="expenses-title"
-      >
-          <button
-            class="section-toggle"
-            type="button"
-            [class.collapsed]="isSectionCollapsed('activity')"
-            [attr.aria-expanded]="!isSectionCollapsed('activity')"
-            aria-controls="activity-content"
-            [attr.aria-label]="
-              isSectionCollapsed('activity')
-                ? t('dashboard.expandSection')
-                : t('dashboard.collapseSection')
-            "
-            [attr.title]="
-              isSectionCollapsed('activity')
-                ? t('dashboard.expandSection')
-                : t('dashboard.collapseSection')
-            "
-            (click)="toggleSection('activity')"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path d="m6 9 6 6 6-6"></path>
-            </svg>
-          </button>
-          <div class="list-header">
-            <div>
-              <p class="eyebrow">{{ t('expense.activity') }}</p>
-              <h2 id="expenses-title">{{ t('expense.recent') }}</h2>
-              <small class="list-order">{{ t('expense.newestAdded') }}</small>
-            </div>
-            @if (!isSectionCollapsed('activity')) {
-            <div class="activity-actions">
-              <div class="rows-per-page-container">
-                <span class="rows-select-label" aria-hidden="true">{{ t('expense.rowsPerPage') }}</span>
-                <select
-                  id="rows-select"
-                  class="rows-select"
-                  [value]="expensePageSize()"
-                  (change)="changePageSize($any($event.target).value)"
-                  aria-label="Rows per page"
-                >
-                  <option [value]="5">5</option>
-                  <option [value]="10">10</option>
-                  <option [value]="15">15</option>
-                </select>
-              </div>
-              <button
-                class="activity-tool-button filter-toggle-button activity-desktop-action"
-                type="button"
-                [class.active]="expenseFiltersOpen()"
-                [attr.aria-expanded]="expenseFiltersOpen()"
-                aria-controls="expense-filter-panel"
-                (click)="toggleExpenseFilters()"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M4 5h16l-6 7v5l-4 2v-7Z"></path>
-                </svg>
-                <span>
-                  {{ expenseFiltersOpen() ? t('expense.hideFilters') : t('expense.showFilters') }}
-                </span>
-              </button>
-
-              <button
-                class="activity-tool-button activity-desktop-action"
-                type="button"
-                (click)="openRecurringExpenses()"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M20 7h-5V2"></path>
-                  <path d="M20 7a8 8 0 1 0 1.4 8"></path>
-                </svg>
-                <span>{{ t('recurring.manage') }}</span>
-              </button>
-              <button
-                class="activity-tool-button activity-desktop-action"
-                type="button"
-                [disabled]="!vm.filteredExpenses.length"
-                (click)="exportExpenses(vm.filteredExpenses)"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M12 3v12"></path>
-                  <path d="m7 10 5 5 5-5"></path>
-                  <path d="M5 21h14"></path>
-                </svg>
-                <span>{{ t('export.csv') }}</span>
-              </button>
-
-              <details #activityMoreMenu class="activity-more-menu">
-                <summary
-                  class="activity-tool-button"
-                  [class.active]="expenseFiltersOpen()"
-                  [attr.aria-label]="t('common.moreActions')"
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24">
-                    <circle cx="5" cy="12" r="1"></circle>
-                    <circle cx="12" cy="12" r="1"></circle>
-                    <circle cx="19" cy="12" r="1"></circle>
-                  </svg>
-                  <span>{{ t('common.moreActions') }}</span>
-                </summary>
-                <div class="activity-more-menu-panel">
-                  <button
-                    class="activity-tool-button filter-toggle-button activity-menu-action"
-                    type="button"
-                    [class.active]="expenseFiltersOpen()"
-                    [attr.aria-expanded]="expenseFiltersOpen()"
-                    aria-controls="expense-filter-panel"
-                    (click)="activityMoreMenu.open = false; toggleExpenseFilters()"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                      <path d="M4 5h16l-6 7v5l-4 2v-7Z"></path>
-                    </svg>
-                    <span>
-                      {{ expenseFiltersOpen() ? t('expense.hideFilters') : t('expense.showFilters') }}
-                    </span>
-                  </button>
-                  <button
-                    class="activity-tool-button activity-menu-action"
-                    type="button"
-                    (click)="activityMoreMenu.open = false; openRecurringExpenses()"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                      <path d="M20 7h-5V2"></path>
-                      <path d="M20 7a8 8 0 1 0 1.4 8"></path>
-                    </svg>
-                    <span>{{ t('recurring.manage') }}</span>
-                  </button>
-                  <button
-                    class="activity-tool-button activity-menu-action"
-                    type="button"
-                    [disabled]="!vm.filteredExpenses.length"
-                    (click)="activityMoreMenu.open = false; exportExpenses(vm.filteredExpenses)"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                      <path d="M12 3v12"></path>
-                      <path d="m7 10 5 5 5-5"></path>
-                      <path d="M5 21h14"></path>
-                    </svg>
-                    <span>{{ t('export.csv') }}</span>
-                  </button>
-                </div>
-              </details>
-            </div>
-            }
-          </div>
-
-          @if (!isSectionCollapsed('activity')) {
-          <div id="activity-content" class="section-content">
-          @if (loadError()) {
-            <app-dismissible-message
-              [message]="loadError()"
-              [dismissLabel]="t('common.dismissMessage')"
-              (dismissed)="loadError.set('')"
-            />
-          }
-
-          @if (vm.expenses.length && expenseFiltersOpen()) {
-            <div
-              id="expense-filter-panel"
-              class="expense-list-filters"
-              [attr.aria-label]="t('expense.filtersAria')"
-            >
-              <label class="expense-filter-control expense-search-control">
-                <span>{{ t('expense.search') }}</span>
-                <input
-                  type="search"
-                  [value]="vm.expenseListFilters.search"
-                  [placeholder]="t('expense.searchPlaceholder')"
-                  (input)="updateExpenseSearch($any($event.target).value)"
-                >
-              </label>
-
-              <label class="expense-filter-control">
-                <span>{{ t('expense.filterCategory') }}</span>
-                <select
-                  [value]="vm.expenseListFilters.category"
-                  (change)="updateExpenseListCategory($any($event.target).value)"
-                >
-                  <option value="All">{{ categoryLabel('All') }}</option>
-                  @for (category of allCategories; track category) {
-                    <option [value]="category">{{ categoryLabel(category) }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="expense-filter-control">
-                <span>{{ t('expense.filterType') }}</span>
-                <select
-                  [value]="vm.expenseListFilters.transactionType"
-                  (change)="updateExpenseListTransactionType($any($event.target).value)"
-                >
-                  <option value="All">{{ transactionTypeLabel('All') }}</option>
-                  @for (type of transactionTypes; track type) {
-                    <option [value]="type">{{ transactionTypeLabel(type) }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="expense-filter-control">
-                <span>{{ t('expense.filterPaymentMethod') }}</span>
-                <select
-                  [value]="vm.expenseListFilters.paymentMethod"
-                  (change)="updateExpenseListPaymentMethod($any($event.target).value)"
-                >
-                  <option value="All">{{ paymentMethodLabel('All') }}</option>
-                  @for (method of paymentMethods; track method) {
-                    <option [value]="method">{{ paymentMethodLabel(method) }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="expense-filter-control">
-                <span>{{ t('expense.dateFrom') }}</span>
-                <input
-                  type="date"
-                  [value]="vm.expenseListFilters.dateFrom"
-                  [attr.max]="vm.expenseListFilters.dateTo || null"
-                  (change)="updateExpenseDateFrom($any($event.target).value)"
-                >
-              </label>
-
-              <label class="expense-filter-control">
-                <span>{{ t('expense.dateTo') }}</span>
-                <input
-                  type="date"
-                  [value]="vm.expenseListFilters.dateTo"
-                  [attr.min]="vm.expenseListFilters.dateFrom || null"
-                  (change)="updateExpenseDateTo($any($event.target).value)"
-                >
-              </label>
-
-              @if (vm.hasExpenseListFilters) {
-                <button
-                  class="clear-expense-filters"
-                  type="button"
-                  (click)="clearExpenseListFilters()"
-                >
-                  {{ t('expense.clearFilters') }}
-                </button>
-              }
-            </div>
-          }
-
-          @if (vm.expensePagination.totalItems) {
-            <div class="expense-list">
-              @for (expense of vm.expensePagination.items; track expense.id) {
-                <article
-                  class="expense-item"
-                  [attr.data-type]="expense.transactionType"
-                  [class.income-transaction]="expense.transactionType === 'income'"
-                >
-                  <div class="category-icon" [attr.data-category]="expense.category">
-                    <app-category-icon [category]="expense.category" />
-                  </div>
-                  <div class="expense-copy">
-                    <strong>{{ expense.description }}</strong>
-                    <div class="transaction-metadata">
-                      <span
-                        class="transaction-badge type-badge"
-                        [attr.data-type]="expense.transactionType"
-                      >
-                        {{ transactionTypeLabel(expense.transactionType) }}
-                      </span>
-                      <span
-                        class="transaction-badge category-badge"
-                        [attr.data-category]="expense.category"
-                      >
-                        {{ categoryLabel(expense.category) }}
-                      </span>
-                      <span
-                        class="transaction-badge payment-badge"
-                        [attr.data-payment]="expense.paymentMethod ?? 'unspecified'"
-                      >
-                        {{ paymentMethodLabel(expense.paymentMethod) }}
-                      </span>
-                      <span class="transaction-date">
-                        {{
-                          timestampToDate(expense.occurredAt)
-                          | date: 'd MMM y' : undefined : language.locale()
-                        }}
-                      </span>
-                      @if (expensePhotoUrl(expense); as photoUrl) {
-                        <a
-                          class="expense-photo-link"
-                          [href]="photoUrl"
-                          target="_blank"
-                          rel="noopener"
-                          [attr.aria-label]="
-                            t('expense.photoViewAria', {
-                              description: expense.description
-                            })
-                          "
-                        >
-                          <img
-                            [src]="photoUrl"
-                            [alt]="expense.photoFileName ?? t('expense.photo')"
-                          >
-                          <span>{{ t('expense.photoView') }}</span>
-                        </a>
-                      }
-                    </div>
-                  </div>
-                  <strong
-                    class="expense-amount"
-                    [class.income-amount]="expense.transactionType === 'income'"
-                  >
-                    {{ expense.transactionType === 'income' ? '+' : '-' }}
-                    {{
-                      expense.amountCents / 100
-                        | currency: expense.currency : 'symbol' : '1.2-2' : language.locale()
-                    }}
-                  </strong>
-                  <div class="expense-item-actions">
-                    <button
-                      class="edit-expense-button"
-                      type="button"
-                      [attr.aria-label]="
-                        t('expense.editAria', { description: expense.description })
-                      "
-                      (click)="openEditExpense(expense)"
-                    >
-                      <svg aria-hidden="true" viewBox="0 0 24 24">
-                        <path d="M12 20h9"></path>
-                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
-                      </svg>
-                    </button>
-                    <button
-                      class="delete-button"
-                      type="button"
-                      [attr.aria-label]="
-                        t('expense.deleteAria', { description: expense.description })
-                      "
-                      (click)="requestDelete(expense)"
-                    >
-                      <span aria-hidden="true">&times;</span>
-                    </button>
-                  </div>
-                </article>
-              }
-            </div>
-
-            <div class="expense-pagination">
-              <p>
-                {{ t('expense.showing') }}
-                <strong>
-                  {{ vm.expensePagination.startItem }}-{{ vm.expensePagination.endItem }}
-                </strong>
-                {{ t('expense.of') }} {{ vm.expensePagination.totalItems }}
-              </p>
-
-              @if (vm.expensePagination.totalPages > 1) {
-                <nav
-                  class="pagination-controls"
-                  [attr.aria-label]="t('expense.pagesAria')"
-                >
-                  <button
-                    class="pagination-button pagination-arrow"
-                    type="button"
-                    [attr.aria-label]="t('expense.previousPage')"
-                    [disabled]="vm.expensePagination.currentPage === 1"
-                    (click)="goToExpensePage(vm.expensePagination.currentPage - 1)"
-                  >
-                    <span aria-hidden="true">&lsaquo;</span>
-                  </button>
-
-                  @for (control of vm.expensePagination.controls; track control.key) {
-                    @if (control.page !== null) {
-                      <button
-                        class="pagination-button pagination-page-button"
-                        type="button"
-                        [class.active]="control.page === vm.expensePagination.currentPage"
-                        [attr.aria-current]="
-                          control.page === vm.expensePagination.currentPage ? 'page' : null
-                        "
-                        [attr.aria-label]="t('expense.goToPage', { page: control.page })"
-                        (click)="goToExpensePage(control.page)"
-                      >
-                        {{ control.label }}
-                      </button>
-                    } @else {
-                      <span class="pagination-ellipsis" aria-hidden="true">
-                        {{ control.label }}
-                      </span>
-                    }
-                  }
-
-                  <span class="mobile-page-status" aria-hidden="true">
-                    {{ vm.expensePagination.currentPage }} / {{ vm.expensePagination.totalPages }}
-                  </span>
-
-                  <button
-                    class="pagination-button pagination-arrow"
-                    type="button"
-                    [attr.aria-label]="t('expense.nextPage')"
-                    [disabled]="
-                      vm.expensePagination.currentPage === vm.expensePagination.totalPages
-                    "
-                    (click)="goToExpensePage(vm.expensePagination.currentPage + 1)"
-                  >
-                    <span aria-hidden="true">&rsaquo;</span>
-                  </button>
-                </nav>
-              }
-            </div>
-          } @else if (vm.expenses.length && !loadError()) {
-            <div class="empty-state filtered-empty-state">
-              <span aria-hidden="true">0</span>
-              <h3>{{ t('expense.noMatchesTitle') }}</h3>
-              <p>{{ t('expense.noMatchesDescription') }}</p>
-              <button
-                class="button button-secondary"
-                type="button"
-                (click)="clearExpenseListFilters()"
-              >
-                {{ t('expense.clearFilters') }}
-              </button>
-            </div>
-          } @else if (!loadError()) {
-            <div class="empty-state">
-              <span aria-hidden="true">{{ currencySymbol(vm.limits.baseCurrency) }}</span>
-              <h3>{{ t('expense.emptyTitle') }}</h3>
-              <p>{{ t('expense.emptyDescription') }}</p>
-            </div>
-          }
-          </div>
-          }
-      </section>
-
       @if (statementImportOpen()) {
         <div class="modal-backdrop" (click)="cancelStatementImport()">
           <section
@@ -2270,7 +2215,7 @@
 
       <section class="settings-section" aria-labelledby="balance-settings-title">
         <div>
-          <h3 id="balance-settings-title">{{ t('balance.title') }}</h3>
+          <h3 id="balance-settings-title" tabindex="-1">{{ t('balance.title') }}</h3>
           <p>{{ t('balance.description') }}</p>
         </div>
 

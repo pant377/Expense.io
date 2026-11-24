@@ -93,12 +93,8 @@ app-dashboard .mobile-page-status {
   display: none;
 }
 
-app-dashboard :is(.collapsible-card, .welcome-copy) {
+app-dashboard .collapsible-card {
   position: relative;
-}
-
-app-dashboard .primary-workspace {
-  align-items: start;
 }
 
 app-dashboard .collapsible-card {
@@ -119,11 +115,6 @@ app-dashboard .section-toggle {
   background: color-mix(in srgb, var(--surface) 90%, var(--canvas));
   border: 1px solid var(--line);
   border-radius: 12px;
-}
-
-app-dashboard .welcome-copy .section-toggle {
-  top: 0;
-  right: 0;
 }
 
 app-dashboard .section-toggle svg {
@@ -155,22 +146,17 @@ app-dashboard :is(
   padding-right: 0;
 }
 
-app-dashboard .welcome-copy {
-  padding-right: 0;
-}
-
 app-dashboard .section-collapsed :is(
   .expense-import-support,
-  .limits-header > div > p:last-child,
-  .list-order
+  .limits-header > div > p:last-child
 ) {
   display: none;
 }
 
 app-dashboard .filter-toggle-button.active {
-  color: white;
-  background: var(--primary);
-  border-color: var(--primary);
+  color: var(--dashboard-action-ink);
+  background: var(--dashboard-action);
+  border-color: var(--dashboard-action);
 }
 
 a {
@@ -1624,16 +1610,6 @@ app-dashboard .breakdown-panel:not(.pie-mode) .category-breakdown {
   margin-top: 1rem;
 }
 
-app-dashboard .summary-grid {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
-app-dashboard .income-summary {
-  border-color: rgba(35, 143, 133, 0.24);
-  background: #edf9f6;
-}
-
-app-dashboard .income-summary strong,
 app-dashboard .income-amount,
 app-dashboard .positive-money {
   color: #087168;
@@ -1653,20 +1629,31 @@ app-dashboard .transaction-type-toggle {
   border-radius: 12px;
 }
 
-app-dashboard .transaction-type-toggle button {
-  min-height: 40px;
-  padding: 0.55rem 0.75rem;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: 9px;
-  font-weight: 800;
+app-dashboard .transaction-type-toggle input {
+  width: 1px;
+  min-height: 0;
+  padding: 0;
 }
 
-app-dashboard .transaction-type-toggle button.active {
-  color: white;
-  background: var(--primary);
-  box-shadow: 0 5px 14px rgba(10, 124, 116, 0.2);
+app-dashboard .transaction-type-toggle label > span {
+  display: grid;
+  min-height: 40px;
+  place-items: center;
+  padding: 0.55rem 0.75rem;
+  color: var(--muted);
+  border-radius: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+app-dashboard .transaction-type-toggle input:checked + span {
+  color: var(--dashboard-action-ink);
+  background: var(--dashboard-action);
+}
+
+app-dashboard .transaction-type-toggle input:focus-visible + span {
+  outline: 2px solid var(--dashboard-action);
+  outline-offset: 2px;
 }
 
 app-dashboard .category-choice-icon app-category-icon,
@@ -1740,7 +1727,6 @@ app-dashboard .expense-item.income-transaction:hover {
 }
 
 :root[data-theme="dark"] .auth-shell,
-:root[data-theme="dark"] .summary-card:not(.primary-summary),
 :root[data-theme="dark"] .limits-card,
 :root[data-theme="dark"] .analytics-card,
 :root[data-theme="dark"] .expense-form-card,
@@ -1756,22 +1742,11 @@ app-dashboard .expense-item.income-transaction:hover {
   box-shadow: var(--shadow);
 }
 
-:root[data-theme="dark"] .summary-card:not(.primary-summary),
 :root[data-theme="dark"] .limits-card,
 :root[data-theme="dark"] .analytics-card {
   background: rgba(22, 37, 44, 0.92);
 }
 
-:root[data-theme="dark"] .primary-summary {
-  background: #116c65;
-}
-
-:root[data-theme="dark"] app-dashboard .income-summary {
-  background: #16332f;
-  border-color: #2d625b;
-}
-
-:root[data-theme="dark"] app-dashboard .income-summary strong,
 :root[data-theme="dark"] app-dashboard .income-amount,
 :root[data-theme="dark"] app-dashboard .positive-money {
   color: #81ddd3;
@@ -2263,6 +2238,7 @@ app-dashboard .expense-item.income-transaction:hover {
 @media (max-width: 600px) {
   html,
   body {
+    min-width: 0;
     max-width: 100%;
     overflow-x: clip;
   }
@@ -2272,7 +2248,6 @@ app-dashboard .expense-item.income-transaction:hover {
     overflow-x: clip;
   }
 
-  app-dashboard .summary-grid,
   app-dashboard .analytics-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2290,15 +2265,6 @@ app-dashboard .expense-item.income-transaction:hover {
     .activity-card .list-header
   ) {
     padding-right: 3.25rem;
-  }
-
-  app-dashboard .welcome-copy {
-    padding-right: 3.25rem;
-  }
-
-  app-dashboard .welcome-copy .section-toggle {
-    top: 0;
-    right: 0;
   }
 
   app-dashboard .section-collapsed {
@@ -2323,11 +2289,6 @@ app-dashboard .expense-item.income-transaction:hover {
   app-dashboard .pagination-controls {
     min-width: 0;
     max-width: 100%;
-  }
-
-  app-dashboard .expense-list-card,
-  app-dashboard .expense-pagination {
-    overflow-x: hidden;
   }
 
   app-dashboard .pagination-controls .pagination-page-button,
@@ -2388,11 +2349,6 @@ app-dashboard .expense-item.income-transaction:hover {
     min-width: 0;
   }
 
-  app-dashboard .dashboard-shell .topbar {
-    gap: 0.5rem;
-    padding-bottom: 1rem;
-  }
-
   app-dashboard .dashboard-shell .brand {
     min-width: 0;
     gap: 0.5rem;
@@ -2415,10 +2371,6 @@ app-dashboard .expense-item.income-transaction:hover {
     padding: 0.5rem 0.6rem;
     font-size: 0.75rem;
     white-space: nowrap;
-  }
-
-  app-dashboard .dashboard-shell .welcome h1 {
-    font-size: clamp(2rem, 10vw, 2.6rem);
   }
 
   app-dashboard .analytics-card .chart-panel,
@@ -2515,12 +2467,6 @@ app-dashboard .expense-item.income-transaction:hover {
   .delete-account-button,
   .reset-expenses-button {
     width: 100%;
-  }
-
-  .activity-actions {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
 
   .activity-card .list-header {

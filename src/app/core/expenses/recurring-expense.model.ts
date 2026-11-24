@@ -1,6 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 
 import {
+  ExpenseDraft,
   ExpenseCategory,
   PaymentMethod,
   TransactionType,
@@ -9,6 +10,8 @@ import {
 export const RECURRING_FREQUENCIES = ['weekly', 'monthly'] as const;
 
 export type RecurringFrequency = (typeof RECURRING_FREQUENCIES)[number];
+
+const MAX_OCCURRENCES_PER_SYNC = 400;
 
 export interface RecurringExpenseSchedule {
   id: string;
@@ -58,6 +61,36 @@ export function normalizeRecurringExpenseSchedule(
         : null,
     currency: typeof data['currency'] === 'string' ? data['currency'] : 'EUR',
   };
+}
+
+export function buildDueRecurringExpenses(
+  schedule: RecurringExpenseSchedule,
+  throughDate: Date,
+) {
+  const expenses: Array<{
+    date: string;
+    draft: Omit<ExpenseDraft, 'paymentMethod'> & { paymentMethod: PaymentMethod | null };
+  }> = [];
+  let occurrence = schedule.nextOccurrenceAt.toDate();
+  const anchorDay = schedule.startDate.toDate().getDate();
+
+  while (occurrence <= throughDate && expenses.length < MAX_OCCURRENCES_PER_SYNC) {
+    expenses.push({
+      date: dateKey(occurrence),
+      draft: {
+        description: schedule.description,
+        amountCents: schedule.amountCents,
+        category: schedule.category,
+        transactionType: schedule.transactionType,
+        paymentMethod: schedule.paymentMethod,
+        currency: schedule.currency,
+        occurredAt: Timestamp.fromDate(occurrence),
+      },
+    });
+    occurrence = nextRecurringDate(occurrence, schedule.frequency, anchorDay);
+  }
+
+  return { expenses, nextOccurrenceAt: Timestamp.fromDate(occurrence) };
 }
 
 export function nextRecurringDate(
