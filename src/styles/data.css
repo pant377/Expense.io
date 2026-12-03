@@ -40,6 +40,7 @@
 }
 
 .chart-scroll {
+  container: chart / inline-size;
   min-width: 0;
   padding-top: var(--chart-top);
   padding-bottom: 0.5rem;
@@ -133,6 +134,26 @@
   overflow: hidden;
   line-height: 1rem;
   white-space: nowrap;
+}
+
+/* Twelve months share the width, so their bars keep some air between them. */
+.chart-plot:not(.is-daily) .chart-bar {
+  width: min(70%, 34px);
+}
+
+/* Month names of the yearly chart; a phone-width chart only has room for their initials. */
+.chart-x-narrow {
+  display: none;
+}
+
+@container chart (max-width: 26rem) {
+  .chart-x-full {
+    display: none;
+  }
+
+  .chart-x-narrow {
+    display: inline;
+  }
 }
 
 /* Signed chart: income grows up from the middle, overspending grows down. */

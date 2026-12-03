@@ -819,7 +819,10 @@
                               ></span>
                             </span>
                             <span class="chart-x">
-                              @if (!isMonthly || index === 0 || (index + 1) % 5 === 0) {
+                              @if (!isMonthly) {
+                                <span class="chart-x-full">{{ point.shortLabel }}</span>
+                                <span class="chart-x-narrow">{{ monthInitials()[index] }}</span>
+                              } @else if (index === 0 || (index + 1) % 5 === 0) {
                                 {{ point.shortLabel }}
                               }
                             </span>

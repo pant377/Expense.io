@@ -1296,6 +1296,22 @@
     display: none;
   }
 
+  /* The chart title and its badge share a line when they fit; the hint gets the full width. */
+  .chart-card > .card-header {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .chart-card > .card-header > div {
+    display: contents;
+  }
+
+  .chart-card > .card-header .card-subtitle {
+    order: 1;
+    flex-basis: 100%;
+    margin-top: 0;
+  }
+
   .tx-toolbar {
     padding: 0.75rem;
   }
@@ -1412,5 +1428,29 @@
 
   .action-row > .btn {
     justify-self: start;
+  }
+
+  /* Tighter selects leave room for a full month name between the two arrows. */
+  .period-stepper {
+    gap: 0.3rem;
+  }
+
+  .period-stepper > .select {
+    padding-right: 1.7rem;
+    padding-left: 0.6rem;
+    background-position: right 0.5rem center;
+    background-size: 0.9rem;
+    font-size: 0.875rem;
+  }
+
+  .period-stepper > .period-year {
+    flex-basis: 4.9rem;
+  }
+}
+
+@media (max-width: 374px) {
+  /* The narrowest phones hand some of the arrows' width to the month name. */
+  .period-stepper > .icon-btn {
+    width: 36px;
   }
 }

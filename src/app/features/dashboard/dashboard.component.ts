@@ -108,7 +108,7 @@ import {
   upcomingRecurringSchedules,
 } from '../../core/expenses/recurring-expense.model';
 import { RecurringExpenseService } from '../../core/expenses/recurring-expense.service';
-import { formatDateKey } from '../../core/i18n/date-labels';
+import { formatDateKey, formatMonthName } from '../../core/i18n/date-labels';
 import { LanguageService } from '../../core/i18n/language.service';
 import { LanguageToggleComponent } from '../../core/i18n/language-toggle.component';
 import { AppLanguage, TranslationKey } from '../../core/i18n/translations';
@@ -296,6 +296,12 @@ export class DashboardComponent {
   readonly analyticsFilters = signal<AnalyticsFilters>(
     this.defaultAnalyticsFilters(),
   );
+  /** Month initials for the yearly chart when it is too narrow for month names. */
+  readonly monthInitials = computed(() => {
+    const locale = this.language.locale();
+
+    return Array.from({ length: 12 }, (_, month) => formatMonthName(locale, month, 'narrow'));
+  });
   readonly breakdownView = signal<'bars' | 'pie'>('bars');
   readonly selectedBreakdownCategory = signal<ExpenseCategory | null>(null);
   readonly selectedChartPoint = signal<ChartPointSelection | null>(null);

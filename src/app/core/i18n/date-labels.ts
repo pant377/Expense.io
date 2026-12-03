@@ -58,15 +58,23 @@ export function formatDateKey(dateKey: string, locale: string): string {
   }).format(new Date(year, month - 1, day, 12));
 }
 
+/**
+ * Names a month (0 = January). `narrow` is the single-letter form for places that are too
+ * tight for a short name, such as the axis of a yearly chart on a phone.
+ */
 export function formatMonthName(
   locale: string,
   month: number,
-  style: 'long' | 'short' = 'long',
+  style: 'long' | 'short' | 'narrow' = 'long',
   context: 'standalone' | 'date' = 'standalone',
 ): string {
   if (locale.startsWith('el')) {
     if (style === 'short') {
       return GREEK_SHORT_MONTHS[month];
+    }
+
+    if (style === 'narrow') {
+      return GREEK_SHORT_MONTHS[month].charAt(0);
     }
 
     return context === 'date' ? GREEK_DATE_MONTHS[month] : GREEK_MONTHS[month];

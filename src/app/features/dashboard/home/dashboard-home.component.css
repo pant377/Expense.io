@@ -62,9 +62,11 @@
   pointer-events: none;
 }
 
+/* The buttons drop below the balance before the balance has to break inside a number. */
 .hero-top {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
@@ -646,6 +648,11 @@
 
   .hero {
     grid-area: hero;
+  }
+
+  /* The hero shares the row here, so the balance follows the layout width, not the screen. */
+  .hero-amount {
+    font-size: clamp(2.5rem, 5.3cqi - 0.2rem, 3.25rem);
   }
 
   .balance-card {
