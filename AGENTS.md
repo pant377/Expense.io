@@ -128,6 +128,10 @@ helper under `core` and cover them with a nearby spec. Prefer a small presentati
 - `src/styles/base.css`, `controls.css`, `surfaces.css`, `overlays.css`, `data.css`: reset and
   typography, buttons and form controls, cards and messages, dialogs and sheets, charts.
 - Category colors come from `categoryColor()` and reach CSS through the `--cat` custom property.
+- `src/favicon.svg` is the brand mark: the browser tab icon and every in-app logo
+  (`.brand-logo`, `.project-logo`). `favicon.ico`, `favicon.png`, and `apple-touch-icon.png`
+  are rasterized from it, so regenerate them when the mark changes and bump the `?v=` query
+  in `src/index.html`.
 
 ### Configuration and backend contract
 

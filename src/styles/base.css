@@ -159,8 +159,8 @@ svg {
   width: 36px;
   height: 36px;
   flex: none;
-  border-radius: 11px;
-  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--accent-strong) 70%, transparent);
+  /* The mark draws its own rounded tile, so the glow has to follow that shape. */
+  filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--accent-strong) 40%, transparent));
 }
 
 .brand-name > span {
