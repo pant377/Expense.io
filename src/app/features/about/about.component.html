@@ -1,7 +1,7 @@
 <main class="about-shell">
   <header class="about-topbar">
     <a class="brand" routerLink="/" [attr.aria-label]="t('brand.home')">
-      <img class="brand-logo" src="favicon.svg" alt="">
+      <span class="brand-logo" aria-hidden="true"></span>
       <span class="brand-name">Expense<span>.io</span></span>
     </a>
 
@@ -81,7 +81,7 @@
     </div>
 
     <aside class="project-panel" aria-labelledby="project-panel-title">
-      <img class="project-logo" src="favicon.svg" alt="">
+      <span class="project-logo" aria-hidden="true"></span>
       <div>
         <p class="project-eyebrow">{{ t('about.personalBadge') }}</p>
         <h2 id="project-panel-title">Expense<span>.io</span></h2>

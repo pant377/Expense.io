@@ -128,10 +128,12 @@ helper under `core` and cover them with a nearby spec. Prefer a small presentati
 - `src/styles/base.css`, `controls.css`, `surfaces.css`, `overlays.css`, `data.css`: reset and
   typography, buttons and form controls, cards and messages, dialogs and sheets, charts.
 - Category colors come from `categoryColor()` and reach CSS through the `--cat` custom property.
-- `src/favicon.svg` is the brand mark: the browser tab icon and every in-app logo
-  (`.brand-logo`, `.project-logo`). `favicon.ico`, `favicon.png`, and `apple-touch-icon.png`
-  are rasterized from it, so regenerate them when the mark changes and bump the `?v=` query
-  in `src/index.html`.
+- `src/favicon.svg` is the brand mark. In the app it is the background image of `.brand-logo`
+  and `.project-logo`, referenced from CSS so the build fingerprints its file name; never point
+  an `<img>` at `favicon.svg`, because that URL does not change and browsers keep showing the
+  old file. `favicon.ico`, `favicon.png`, and `apple-touch-icon.png` are rasterized from it, so
+  regenerate them when the mark changes and bump the `?v=` query of the icon links in
+  `src/index.html`.
 
 ### Configuration and backend contract
 
@@ -141,7 +143,9 @@ helper under `core` and cover them with a nearby spec. Prefer a small presentati
 - `src/environments/firebase.generated.ts`: generated local file; never edit or commit it.
 - `firestore.rules`: authorization, allowed fields, types, and value constraints.
 - `firestore.indexes.json`: Firestore indexes.
-- `firebase.json`: hosting and emulator configuration.
+- `firebase.json`: hosting and emulator configuration. Hosting serves the fingerprinted build
+  output (`*.js`, `*.css`, `media/**`) as immutable and everything else, including the HTML
+  shell, with `no-cache`, so a deploy is visible on the next page load.
 - `scripts/generate-firebase-config.mjs`: creates `firebase.generated.ts` from `.env`.
 - `scripts/verify-production-build.mjs`: rejects emulator config in production output.
 - `scripts/seed-test-expenses.mjs`: writes test records to a real Firestore project. Verify its

@@ -155,10 +155,16 @@ svg {
   text-decoration: none;
 }
 
+/*
+ * The mark is a background image so the build fingerprints its file name: a browser can
+ * never keep showing a cached copy of an older logo.
+ */
 .brand-logo {
+  display: block;
   width: 36px;
   height: 36px;
   flex: none;
+  background: url("../favicon.svg") center / contain no-repeat;
   /* The mark draws its own rounded tile, so the glow has to follow that shape. */
   filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--accent-strong) 40%, transparent));
 }
