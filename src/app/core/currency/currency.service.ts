@@ -1,37 +1,40 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import {
+  Timestamp,
   doc,
   onSnapshot,
   serverTimestamp,
   setDoc,
-  Timestamp,
 } from 'firebase/firestore';
-import { Observable, BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Observable } from 'rxjs';
 
 import { firestore } from '../firebase/firebase.client';
+import {
+  DEFAULT_EXCHANGE_RATES,
+  EXCHANGE_RATES_URL,
+  parseExchangeRates,
+  shouldRefreshExchangeRates,
+} from './exchange-rates';
 
 export interface ExchangeRatesData {
   rates: Record<string, number>;
   updatedAt: Timestamp | null;
 }
 
-export const DEFAULT_EXCHANGE_RATES: Record<string, number> = {
-  EUR: 1.0,
-  USD: 1.08,
-  GBP: 0.85,
-  CHF: 0.96,
-  JPY: 168.0,
-  CAD: 1.48,
-  AUD: 1.62,
-};
+const REQUEST_TIMEOUT_MS = 15_000;
 
 @Injectable({ providedIn: 'root' })
 export class CurrencyService {
   private readonly zone = inject(NgZone);
-  private readonly rates$ = new BehaviorSubject<Record<string, number>>({ ...DEFAULT_EXCHANGE_RATES });
+  private readonly rates$ = new BehaviorSubject<Record<string, number>>({
+    ...DEFAULT_EXCHANGE_RATES,
+  });
+  /** When this session last tried to refresh each account's rates. */
+  private readonly lastRefreshAttempts = new Map<string, number>();
 
   /**
-   * Watch the user's exchange rates in Firestore and trigger sync if outdated.
+   * Watches the user's saved exchange rates and refreshes them when they are missing or more
+   * than a day old.
    */
   watchAndSyncRates(userId: string): Observable<Record<string, number>> {
     const ratesReference = doc(
@@ -44,24 +47,27 @@ export class CurrencyService {
         ratesReference,
         (snapshot) =>
           this.zone.run(() => {
-            if (!snapshot.exists()) {
-              // Document doesn't exist, trigger immediate sync and use defaults temporarily
-              this.syncRatesFromApi(userId).catch(console.error);
+            // While a refresh is being saved, `updatedAt` has no server value yet. Estimating
+            // it keeps that half-saved document from looking stale and starting another
+            // refresh.
+            const data = snapshot.data({ serverTimestamps: 'estimate' });
+            const savedRates = data?.['rates'] as Record<string, number> | undefined;
+            const updatedAt: unknown = data?.['updatedAt'];
+
+            if (savedRates) {
+              subscriber.next(savedRates);
+              this.rates$.next(savedRates);
+            } else {
               subscriber.next({ ...DEFAULT_EXCHANGE_RATES });
-              return;
             }
 
-            const data = snapshot.data();
-            const rates = data['rates'] as Record<string, number>;
-            const updatedAt = data['updatedAt'] as Timestamp | null;
-
-            subscriber.next(rates || { ...DEFAULT_EXCHANGE_RATES });
-            this.rates$.next(rates || { ...DEFAULT_EXCHANGE_RATES });
-
-            // Check if last sync was more than 24 hours ago
-            const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
-            if (!updatedAt || updatedAt.toDate().getTime() < oneDayAgo) {
-              this.syncRatesFromApi(userId).catch(console.error);
+            if (
+              shouldRefreshExchangeRates(
+                updatedAt instanceof Timestamp ? updatedAt.toMillis() : null,
+                this.lastRefreshAttempts.get(userId) ?? null,
+              )
+            ) {
+              void this.syncRatesFromApi(userId);
             }
           }),
         (error) => this.zone.run(() => subscriber.error(error)),
@@ -78,44 +84,38 @@ export class CurrencyService {
   }
 
   /**
-   * Fetch exchange rates from public API and write them to Firestore.
+   * Fetches the latest reference rates and saves them for the user. Failures keep the rates
+   * that are already saved.
    */
   private async syncRatesFromApi(userId: string): Promise<void> {
+    // Recorded before the request so the snapshots caused by the save below, or by a failed
+    // attempt, cannot start another refresh straight away.
+    this.lastRefreshAttempts.set(userId, Date.now());
+
     try {
-      console.log('Fetching exchange rates from Frankfurter API...');
-      const response = await fetch('https://api.frankfurter.app/latest?from=EUR');
-      
+      const response = await fetch(EXCHANGE_RATES_URL, {
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
       if (!response.ok) {
-        throw new Error(`Frankfurter API returned status: ${response.status}`);
+        throw new Error(`Exchange-rate API returned status ${response.status}`);
       }
 
-      const data = await response.json();
-      const apiRates = data.rates as Record<string, number>;
+      const rates = parseExchangeRates(await response.json(), this.rates$.getValue());
 
-      if (apiRates) {
-        const rates: Record<string, number> = {
-          EUR: 1.0,
-          USD: apiRates['USD'] || DEFAULT_EXCHANGE_RATES['USD'],
-          GBP: apiRates['GBP'] || DEFAULT_EXCHANGE_RATES['GBP'],
-          CHF: apiRates['CHF'] || DEFAULT_EXCHANGE_RATES['CHF'],
-          JPY: apiRates['JPY'] || DEFAULT_EXCHANGE_RATES['JPY'],
-          CAD: apiRates['CAD'] || DEFAULT_EXCHANGE_RATES['CAD'],
-          AUD: apiRates['AUD'] || DEFAULT_EXCHANGE_RATES['AUD'],
-        };
-
-        const ratesReference = doc(
-          firestore,
-          `users/${userId}/settings/exchange-rates`,
-        );
-
-        await setDoc(ratesReference, {
-          rates,
-          updatedAt: serverTimestamp(),
-        });
-        console.log('Successfully synced exchange rates to Firestore.');
+      if (!rates) {
+        throw new Error('Exchange-rate API returned no usable rates');
       }
+
+      await setDoc(doc(firestore, `users/${userId}/settings/exchange-rates`), {
+        rates,
+        updatedAt: serverTimestamp(),
+      });
     } catch (error) {
-      console.warn('Failed to sync exchange rates from API, using cached or default values:', error);
+      console.warn(
+        'Could not refresh exchange rates; keeping the saved or default values.',
+        error,
+      );
     }
   }
 }

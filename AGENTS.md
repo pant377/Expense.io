@@ -106,7 +106,12 @@ helper under `core` and cover them with a nearby spec. Prefer a small presentati
   their unit tests.
 - `src/app/core/limits/`: spending-limit model, calculations, and Firestore service.
 - `src/app/core/balance/`: balance baseline model and Firestore service.
-- `src/app/core/currency/`: exchange-rate sync and money formatting.
+- `src/app/core/currency/`: exchange rates and money formatting. Rates are European Central
+  Bank reference rates from the Frankfurter v2 API, saved per user in
+  `users/{uid}/settings/exchange-rates`. `exchange-rates.ts` holds the pure parsing and the
+  refresh decision (at most one attempt per hour per account, refresh after a day); keep that
+  guard, because saving the rates emits a new snapshot that would otherwise trigger the next
+  refresh.
 - `src/app/core/i18n/`: typed English/Greek translations and locale-aware labels.
 - `src/app/core/theme/`: persisted light/dark theme state.
 - `src/app/core/ui/`: shared UI primitives: the `app-icon` icon set and the dialog focus
