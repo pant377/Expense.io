@@ -1,0 +1,183 @@
+/* Dialogs. They are centered on wide screens and become bottom sheets on phones. */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  overflow: hidden;
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: fade-in var(--duration) ease-out;
+}
+
+.modal-backdrop-top {
+  z-index: 120;
+}
+
+.modal {
+  display: flex;
+  width: min(560px, 100%);
+  max-height: min(860px, calc(100dvh - 2.5rem));
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2xl);
+  outline: none;
+  box-shadow: var(--shadow-lg);
+  animation: pop-in var(--duration) var(--ease-out);
+}
+
+.modal-sm {
+  width: min(440px, 100%);
+}
+
+.modal-lg {
+  width: min(760px, 100%);
+}
+
+.modal-xl {
+  width: min(1100px, 100%);
+}
+
+.modal-header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.25rem 1.25rem 0.9rem;
+}
+
+.modal-header > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.modal-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.modal-description {
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.modal-header-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.modal-form {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.modal-body {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  align-content: start;
+  gap: 1rem;
+  padding: 0.35rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.modal-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.9rem 1.25rem calc(0.9rem + var(--safe-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.modal-footer > .footer-start {
+  margin-right: auto;
+}
+
+/* Small confirmation dialogs. */
+.dialog-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin-bottom: 0.9rem;
+  color: var(--negative);
+  background: var(--negative-soft);
+  border-radius: 17px;
+}
+
+.dialog-icon app-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    place-items: end stretch;
+    padding: calc(0.75rem + var(--safe-top)) 0 0;
+  }
+
+  .modal,
+  .modal-sm,
+  .modal-lg,
+  .modal-xl {
+    width: 100%;
+    max-height: calc(100dvh - 0.75rem - var(--safe-top));
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    animation: sheet-in var(--duration-slow) var(--ease-out);
+  }
+
+  .modal::before {
+    width: 40px;
+    height: 4px;
+    flex: none;
+    align-self: center;
+    margin-top: 0.6rem;
+    background: var(--line-strong);
+    border-radius: var(--radius-pill);
+    content: "";
+  }
+
+  .modal-header {
+    padding: 0.75rem 1rem 0.75rem;
+  }
+
+  .modal-body {
+    padding: 0.25rem 1rem 1rem;
+  }
+
+  /* Buttons share the row and stack (primary action on top) when labels are too long. */
+  .modal-footer {
+    flex-wrap: wrap-reverse;
+    padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom));
+  }
+
+  .modal-footer > .btn {
+    flex: 1 1 auto;
+  }
+
+  .modal-footer > .footer-start {
+    flex: none;
+  }
+}

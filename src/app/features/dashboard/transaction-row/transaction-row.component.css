@@ -1,0 +1,128 @@
+:host {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: var(--radius-lg);
+  transition: background-color var(--duration-fast) ease;
+}
+
+:host(.is-interactive:hover),
+:host(.is-interactive:focus-within) {
+  background: var(--hover);
+}
+
+.tx-body {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.6rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.tx-body:focus-visible {
+  outline-offset: -2px;
+}
+
+.tx-main {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.tx-title,
+.tx-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.tx-meta {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.tx-amount {
+  font-size: 0.9688rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tx-amount.is-income {
+  color: var(--positive);
+}
+
+.tx-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.tx-actions:not(:empty) {
+  padding-right: 0.35rem;
+}
+
+.tx-photo {
+  display: block;
+  margin-right: 0.2rem;
+  border-radius: 9px;
+}
+
+.tx-photo > img {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+/* Shortcuts stay out of the way until the row is hovered or focused. */
+.tx-action {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+
+:host(:hover) .tx-action,
+:host(:focus-within) .tx-action {
+  width: 34px;
+  opacity: 1;
+}
+
+/* Touch devices open the transaction by tapping the row instead. */
+@media (hover: none) {
+  .tx-action {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .tx-body {
+    gap: 0.7rem;
+    padding-inline: 0.35rem;
+  }
+
+  .tx-title {
+    font-size: 0.9rem;
+  }
+
+  .tx-amount {
+    font-size: 0.9rem;
+  }
+}

@@ -64,6 +64,33 @@ The application runs at `http://localhost:4200` and the Emulator Suite UI runs a
 The emulator environment uses the safe demo project ID `demo-expense-io`. Demo project IDs cannot
 accidentally connect to production Firebase resources.
 
+To fill the running emulators with demo data, run this in a third terminal:
+
+```bash
+npm run firebase:seed-emulators
+```
+
+It creates two emulator-only accounts: one with two years of transactions, spending limits and
+recurring schedules, and one without any data. Their sign-in details are at the top of
+`scripts/seed-emulator-demo.mjs`. The script only talks to the local emulators.
+
+## Application structure
+
+The signed-in application has four views that share one live data stream:
+
+| URL             | View         | Purpose                                                    |
+| --------------- | ------------ | ---------------------------------------------------------- |
+| `/`             | Home         | Month balance, limits, spending snapshot, recent activity  |
+| `/transactions` | Transactions | Search, filter, edit, export, import and recurring entries |
+| `/analytics`    | Analytics    | Charts, comparisons and category breakdown                 |
+| `/settings`     | Settings     | Profile, theme, language, balance, limits, categories      |
+
+Wide screens show a sidebar. Phones show a bottom tab bar with a central button that opens the
+new-transaction sheet. Pressing `N` on a keyboard opens the same sheet.
+
+Shared design tokens (colors, type, spacing, light and dark themes) and reusable building blocks
+live in `src/styles/`; `src/styles.css` only imports them.
+
 ## Connect a real Firebase project
 
 Copy `firebase.project.example.json` to `.firebaserc` and replace the placeholder project ID.

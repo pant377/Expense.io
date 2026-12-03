@@ -1,0 +1,170 @@
+/*
+ * Design tokens. Every color in the app comes from here, so light and dark themes are a
+ * token swap instead of per-component overrides.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Brand */
+  --brand-teal: #0b7a70;
+  --brand-amber: #f6b44b;
+
+  /* Surfaces */
+  --bg: #f3f6f5;
+  --surface: #ffffff;
+  --surface-2: #f6f9f8;
+  --surface-3: #ecf1ef;
+  --hover: rgba(15, 36, 34, 0.05);
+  --line: #e3e9e7;
+  --line-strong: #ccd6d3;
+  --scrim: rgba(8, 24, 23, 0.52);
+
+  /* Text */
+  --text: #0f2422;
+  --text-muted: #556866;
+  --text-subtle: #7d8e8c;
+
+  /* Primary action */
+  --primary: #0b7a70;
+  --primary-hover: #096259;
+  --primary-press: #07504a;
+  --on-primary: #ffffff;
+  --primary-soft: #e2f3ef;
+  --primary-soft-hover: #d3ece6;
+  --primary-text: #0a6a61;
+
+  /* Accent */
+  --accent: #f6b44b;
+  --accent-strong: #e9981d;
+  --accent-soft: #fdf2dc;
+  --accent-text: #8a5306;
+
+  /* Status */
+  --positive: #0a7d5d;
+  --positive-soft: #e1f5ee;
+  --negative: #c9402f;
+  --negative-soft: #fdecea;
+  --negative-solid: #cf4435;
+  --negative-solid-hover: #b83a2c;
+  --warning: #b8651a;
+  --warning-soft: #fdf0df;
+
+  /* Category tints: icons darken toward this shade on light surfaces. */
+  --cat: #6b7f8f;
+  --cat-shade: #1c1407;
+  --cat-tint-strength: 14%;
+
+  /* Hero card: a deep petrol surface that looks the same in both themes. */
+  --hero-from: #0e5550;
+  --hero-mid: #0a3f3c;
+  --hero-to: #062b2a;
+  --hero-text: #f1fbf9;
+  --hero-text-muted: rgba(241, 251, 249, 0.72);
+  --hero-line: rgba(255, 255, 255, 0.12);
+  --hero-glass: rgba(255, 255, 255, 0.08);
+  --hero-mint: #6fe0c4;
+  --hero-ink: #062b2a;
+  --hero-button: #f4fbf9;
+  --hero-button-text: #082e2c;
+
+  /* Amber highlights (avatar, "today" markers). */
+  --amber-light: #fbd38d;
+  --amber-ink: #5b3a05;
+
+  /* Inverse surface for toasts and chart tooltips. */
+  --inverse-surface: #10302e;
+  --inverse-text: #f1fbf9;
+  --inverse-positive: #5fe0bb;
+  --inverse-negative: #ffa093;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(15, 36, 34, 0.06);
+  --shadow-sm: 0 1px 2px rgba(15, 36, 34, 0.04), 0 6px 16px -8px rgba(15, 36, 34, 0.1);
+  --shadow-md: 0 2px 4px rgba(15, 36, 34, 0.04), 0 14px 32px -14px rgba(15, 36, 34, 0.18);
+  --shadow-lg: 0 8px 18px -8px rgba(15, 36, 34, 0.14), 0 36px 72px -28px rgba(15, 36, 34, 0.32);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent);
+  --ring-danger: 0 0 0 3px color-mix(in srgb, var(--negative) 22%, transparent);
+
+  /* Shape */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
+  --radius-pill: 999px;
+
+  /* Type */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Manrope", "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 140ms;
+  --duration: 220ms;
+  --duration-slow: 360ms;
+
+  /* Layout */
+  --sidebar-width: 264px;
+  --tabbar-height: 68px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #081314;
+  --surface: #0f1d1e;
+  --surface-2: #132526;
+  --surface-3: #0b1819;
+  --hover: rgba(233, 242, 240, 0.06);
+  --line: #1d3233;
+  --line-strong: #2b4546;
+  --scrim: rgba(2, 8, 8, 0.68);
+
+  --text: #e8f1ef;
+  --text-muted: #9db1ae;
+  --text-subtle: #6f8684;
+
+  --primary: #3ec9b6;
+  --primary-hover: #5fd8c7;
+  --primary-press: #2fb5a3;
+  --on-primary: #04211e;
+  --primary-soft: #123231;
+  --primary-soft-hover: #173e3c;
+  --primary-text: #6fdccc;
+
+  --accent: #f6b44b;
+  --accent-strong: #f8c56f;
+  --accent-soft: #33280f;
+  --accent-text: #f7cc85;
+
+  --positive: #4dd4a6;
+  --positive-soft: #10302a;
+  --negative: #ff8d7e;
+  --negative-soft: #361b1a;
+  --negative-solid: #d9503f;
+  --negative-solid-hover: #e56554;
+  --warning: #f3a857;
+  --warning-soft: #352513;
+
+  --cat-shade: #ffffff;
+  --cat-tint-strength: 18%;
+
+  --hero-from: #115650;
+  --hero-mid: #0b3d3a;
+  --hero-to: #072b2a;
+  --hero-line: rgba(255, 255, 255, 0.1);
+
+  --inverse-surface: #1b3d3a;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24), 0 6px 16px -8px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.24), 0 14px 32px -14px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 8px 18px -8px rgba(0, 0, 0, 0.4), 0 36px 72px -28px rgba(0, 0, 0, 0.75);
+}

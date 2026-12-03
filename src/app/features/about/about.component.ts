@@ -7,10 +7,11 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { LanguageToggleComponent } from '../../core/i18n/language-toggle.component';
 import { TranslationKey } from '../../core/i18n/translations';
 import { ThemeService } from '../../core/theme/theme.service';
+import { IconComponent } from '../../core/ui/icon.component';
 
 @Component({
   selector: 'app-about',
-  imports: [AsyncPipe, RouterLink, LanguageToggleComponent],
+  imports: [AsyncPipe, IconComponent, RouterLink, LanguageToggleComponent],
   templateUrl: './about.component.html',
   styleUrl: './about.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

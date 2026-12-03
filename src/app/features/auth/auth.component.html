@@ -1,29 +1,66 @@
-<main class="auth-shell">
-  <section class="auth-intro" aria-labelledby="auth-title">
-    <a class="brand" routerLink="/" [attr.aria-label]="t('brand.home')">
-      <span class="brand-mark">E</span>
-      <span>Expense.io</span>
-    </a>
+<section class="showcase" aria-labelledby="auth-title">
+  <a class="brand" routerLink="/" [attr.aria-label]="t('brand.home')">
+    <img class="brand-logo" src="favicon.svg" alt="">
+    <span class="brand-name">Expense<span>.io</span></span>
+  </a>
 
-    <div class="intro-copy">
-      <p class="eyebrow">{{ t('auth.introEyebrow') }}</p>
-      <h1 id="auth-title">{{ t('auth.introTitle') }}</h1>
-      <p>{{ t('auth.introDescription') }}</p>
+  <div class="showcase-copy">
+    <p class="eyebrow">{{ t('auth.introEyebrow') }}</p>
+    <h1 id="auth-title">{{ t('auth.introTitle') }}</h1>
+    <p>{{ t('auth.introDescription') }}</p>
+  </div>
+
+  <!-- Decorative preview of the dashboard. -->
+  <div class="preview" aria-hidden="true">
+    <div class="preview-head">
+      <span class="preview-line preview-line-short"></span>
+      <span class="preview-line preview-line-amount"></span>
     </div>
+    <div class="preview-bars">
+      @for (height of previewBars; track $index) {
+        <span [style.height.%]="height" [class.is-accent]="$index === previewBars.length - 3"></span>
+      }
+    </div>
+    <div class="preview-pills">
+      <span><i class="is-income"></i><b></b></span>
+      <span><i class="is-spending"></i><b></b></span>
+    </div>
+  </div>
 
-    <div class="privacy-note">
-      <span class="privacy-icon" aria-hidden="true">&#10003;</span>
-      <div>
+  <ul class="features">
+    <li>
+      <span class="feature-icon"><app-icon name="shield" /></span>
+      <span>
         <strong>{{ t('auth.privacyTitle') }}</strong>
-        <span>{{ t('auth.privacyDescription') }}</span>
-      </div>
-    </div>
-  </section>
+        <small>{{ t('auth.privacyDescription') }}</small>
+      </span>
+    </li>
+    <li>
+      <span class="feature-icon"><app-icon name="zap" /></span>
+      <span>
+        <strong>{{ t('auth.featureSyncTitle') }}</strong>
+        <small>{{ t('auth.featureSyncDescription') }}</small>
+      </span>
+    </li>
+    <li>
+      <span class="feature-icon"><app-icon name="chart" /></span>
+      <span>
+        <strong>{{ t('auth.featureInsightsTitle') }}</strong>
+        <small>{{ t('auth.featureInsightsDescription') }}</small>
+      </span>
+    </li>
+  </ul>
+</section>
 
-  <section class="auth-card" [attr.aria-label]="t('auth.accountAccess')">
-    <div class="auth-preferences">
+<main class="panel">
+  <div class="panel-top">
+    <a class="brand panel-brand" routerLink="/" [attr.aria-label]="t('brand.home')">
+      <img class="brand-logo" src="favicon.svg" alt="">
+      <span class="brand-name">Expense<span>.io</span></span>
+    </a>
+    <div class="panel-tools">
       <button
-        class="auth-theme-toggle"
+        class="icon-btn"
         type="button"
         role="switch"
         [attr.aria-checked]="theme.isDark()"
@@ -35,123 +72,120 @@
         [attr.title]="t('settings.darkMode')"
         (click)="theme.toggle()"
       >
-        @if (theme.isDark()) {
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
-        } @else {
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2"></path>
-            <path d="M12 20v2"></path>
-            <path d="m4.93 4.93 1.42 1.42"></path>
-            <path d="m17.66 17.66 1.41 1.41"></path>
-            <path d="M2 12h2"></path>
-            <path d="M20 12h2"></path>
-            <path d="m6.34 17.66-1.41 1.41"></path>
-            <path d="m19.07 4.93-1.41 1.41"></path>
-          </svg>
-        }
+        <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" />
       </button>
       <app-language-toggle />
     </div>
+  </div>
 
-    <div>
+  <section class="auth-card" [attr.aria-label]="t('auth.accountAccess')">
+    <header class="auth-heading">
       <p class="eyebrow">
         {{ isRegistering() ? t('auth.createEyebrow') : t('auth.welcomeEyebrow') }}
       </p>
       <h2>{{ isRegistering() ? t('auth.createTitle') : t('auth.signInTitle') }}</h2>
-      <p class="card-subtitle">
-        {{ isRegistering() ? t('auth.createSubtitle') : t('auth.signInSubtitle') }}
-      </p>
-    </div>
+      <p>{{ isRegistering() ? t('auth.createSubtitle') : t('auth.signInSubtitle') }}</p>
+    </header>
 
     <button
-      class="button button-secondary google-button"
+      class="btn btn-secondary btn-lg btn-block"
       type="button"
       [disabled]="isSubmitting()"
       (click)="signInWithGoogle()"
     >
-      <span class="google-mark" aria-hidden="true">G</span>
-      {{ t('auth.google') }}
+      <svg class="google-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285f4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"></path>
+        <path fill="#34a853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24Z"></path>
+        <path fill="#fbbc05" d="M5.27 14.29a7.2 7.2 0 0 1 0-4.58V6.62H1.29a12 12 0 0 0 0 10.76l3.98-3.09Z"></path>
+        <path fill="#ea4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42A11.5 11.5 0 0 0 12 0 11.99 11.99 0 0 0 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75Z"></path>
+      </svg>
+      <span>{{ t('auth.google') }}</span>
     </button>
 
     <div class="divider"><span>{{ t('auth.emailDivider') }}</span></div>
 
     <form [formGroup]="form" (ngSubmit)="submit()">
       @if (isRegistering()) {
-        <div class="field">
+        <div
+          class="field"
+          [class.field-invalid]="
+            form.controls.displayName.touched && form.controls.displayName.invalid
+          "
+        >
           <label for="display-name">{{ t('auth.name') }}</label>
           <input
             id="display-name"
+            class="input"
             type="text"
             formControlName="displayName"
             autocomplete="name"
             [placeholder]="t('auth.namePlaceholder')"
           >
           @if (form.controls.displayName.touched && form.controls.displayName.invalid) {
-            <small>{{ t('auth.nameError') }}</small>
+            <small class="field-error">{{ t('auth.nameError') }}</small>
           }
         </div>
       }
 
-      <div class="field">
+      <div
+        class="field"
+        [class.field-invalid]="form.controls.email.touched && form.controls.email.invalid"
+      >
         <label for="email">{{ t('auth.email') }}</label>
         <input
           id="email"
+          class="input"
           type="email"
+          inputmode="email"
           formControlName="email"
           autocomplete="email"
           [placeholder]="t('auth.emailPlaceholder')"
         >
         @if (form.controls.email.touched && form.controls.email.invalid) {
-          <small>{{ t('auth.emailError') }}</small>
+          <small class="field-error">{{ t('auth.emailError') }}</small>
         }
       </div>
 
-      <div class="field">
-        <div class="password-heading">
-          <label for="password">{{ t('auth.password') }}</label>
+      <div
+        class="field"
+        [class.field-invalid]="form.controls.password.touched && form.controls.password.invalid"
+      >
+        <div class="field-label-row">
+          <label class="field-label" for="password">{{ t('auth.password') }}</label>
           @if (!isRegistering()) {
             <button
-              class="forgot-password"
+              class="link-btn"
               type="button"
               [disabled]="isSubmitting()"
               (click)="resetPassword()"
             >
-              {{
-                isResettingPassword()
-                  ? t('auth.sendingReset')
-                  : t('auth.resetPassword')
-              }}
+              {{ isResettingPassword() ? t('auth.sendingReset') : t('auth.resetPassword') }}
             </button>
           }
         </div>
-        <input
-          id="password"
-          type="password"
-          formControlName="password"
-          [autocomplete]="isRegistering() ? 'new-password' : 'current-password'"
-          [placeholder]="t('auth.passwordPlaceholder')"
-        >
+        <div class="input-box">
+          <input
+            id="password"
+            [type]="passwordVisible() ? 'text' : 'password'"
+            formControlName="password"
+            [autocomplete]="isRegistering() ? 'new-password' : 'current-password'"
+            [placeholder]="t('auth.passwordPlaceholder')"
+          >
+          <button
+            class="icon-btn icon-btn-sm"
+            type="button"
+            [attr.aria-pressed]="passwordVisible()"
+            [attr.aria-label]="
+              passwordVisible() ? t('auth.hidePassword') : t('auth.showPassword')
+            "
+            [attr.title]="passwordVisible() ? t('auth.hidePassword') : t('auth.showPassword')"
+            (click)="passwordVisible.set(!passwordVisible())"
+          >
+            <app-icon [name]="passwordVisible() ? 'eye-off' : 'eye'" />
+          </button>
+        </div>
         @if (form.controls.password.touched && form.controls.password.invalid) {
-          <small>{{ t('auth.passwordError') }}</small>
+          <small class="field-error">{{ t('auth.passwordError') }}</small>
         }
       </div>
 
@@ -172,26 +206,32 @@
         />
       }
 
-      <button class="button button-primary submit-button" type="submit" [disabled]="isSubmitting()">
-        {{
-          isSubmitting()
-            ? t('auth.wait')
-            : isRegistering()
-              ? t('auth.createAccount')
-              : t('auth.signIn')
-        }}
+      <button class="btn btn-primary btn-lg btn-block" type="submit" [disabled]="isSubmitting()">
+        @if (isSubmitting()) {
+          <span class="spinner" aria-hidden="true"></span>
+        }
+        <span>
+          {{
+            isSubmitting()
+              ? t('auth.wait')
+              : isRegistering()
+                ? t('auth.createAccount')
+                : t('auth.signIn')
+          }}
+        </span>
       </button>
     </form>
 
     <p class="mode-switch">
       {{ isRegistering() ? t('auth.alreadyRegistered') : t('auth.newUser') }}
-      <button type="button" (click)="toggleMode()">
+      <button class="link-btn" type="button" (click)="toggleMode()">
         {{ isRegistering() ? t('auth.signIn') : t('auth.createOne') }}
       </button>
     </p>
-
-    <a class="about-page-link" routerLink="/about">
-      {{ t('nav.about') }}
-    </a>
   </section>
+
+  <a class="link-btn about-link" routerLink="/about">
+    <app-icon name="info" />
+    <span>{{ t('nav.about') }}</span>
+  </a>
 </main>

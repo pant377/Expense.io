@@ -12,8 +12,14 @@
       name="description"
       content="A private, real-time expense tracker powered by Angular and Firebase."
     >
-    <meta name="theme-color" content="#075e58">
+    <meta name="theme-color" content="#f3f6f5">
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    >
     <script>
       (() => {
         try {
@@ -26,6 +32,9 @@
                 : 'light';
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
+          document
+            .querySelector('meta[name="theme-color"]')
+            ?.setAttribute('content', theme === 'dark' ? '#081314' : '#f3f6f5');
         } catch {
           // Angular applies the theme when browser storage is unavailable.
         }

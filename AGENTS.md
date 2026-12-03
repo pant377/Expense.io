@@ -46,6 +46,10 @@ npm run start:emulators
 The application runs at `http://localhost:4200`; the Emulator Suite UI runs at
 `http://localhost:4000`.
 
+With the emulators running, `npm run firebase:seed-emulators` creates two emulator-only demo
+accounts (one with two years of data, one empty). Their sign-in details are at the top of
+`scripts/seed-emulator-demo.mjs`.
+
 ## Verification Commands
 
 Run the checks that match the change:
@@ -67,17 +71,30 @@ npm run build:emulators
 
 - `src/main.ts`: bootstraps the standalone Angular application.
 - `src/app/app.config.ts`: global providers and Greek locale registration.
-- `src/app/app.routes.ts`: lazy routes and authentication guards.
+- `src/app/app.routes.ts`: lazy routes and authentication guards. One matcher route serves
+  `/`, `/transactions`, `/analytics`, and `/settings`.
 - `src/app/app.component.*`: root router outlet and theme initialization.
 
 ### Feature UI
 
 - `src/app/features/auth/`: sign-in, registration, Google auth, and password reset.
-- `src/app/features/dashboard/`: the main application UI and feature orchestration.
+- `src/app/features/about/`: public page about the project.
+- `src/app/features/dashboard/`: the signed-in application.
+  - `dashboard.component.*`: shell (sidebar, mobile tab bar), the Transactions, Analytics, and
+    Settings views, every dialog, and all feature orchestration and Firestore-backed state.
+  - `dashboard-view.ts`: the view names, their URL paths, and the route matcher.
+  - `home/`: presentational Home view. It receives the view model and emits user intents.
+  - `transaction-row/`: presentational row shared by every transaction list.
 
-The dashboard component is currently large. Keep a tightly scoped UI change in its component,
+The dashboard has four views (`home`, `activity`, `analytics`, `settings`). Switching views is a
+router navigation that reuses the dashboard component, so its live streams stay subscribed.
+Wide screens navigate with the sidebar; screens below 1024px use the bottom tab bar, whose
+central button opens the new-transaction sheet.
+
+The dashboard component is still large. Keep a tightly scoped UI change in its component,
 template, and stylesheet. Put reusable calculations or data transformations in a focused pure
-helper under `core` and cover them with a nearby spec.
+helper under `core` and cover them with a nearby spec. Prefer a small presentational component
+(inputs in, outputs out) for new self-contained UI instead of growing the dashboard template.
 
 ### Core domain and infrastructure
 
@@ -85,12 +102,27 @@ helper under `core` and cover them with a nearby spec.
 - `src/app/core/account/`: deletion of all Firestore data owned by an account.
 - `src/app/core/firebase/`: Firebase app initialization and emulator connections.
 - `src/app/core/expenses/`: expense models, Firestore services, recurring transactions,
-  analytics, filtering, CSV export, category icons, and their unit tests.
+  analytics, filtering, day grouping, chart scales, category colors and icons, CSV export, and
+  their unit tests.
 - `src/app/core/limits/`: spending-limit model, calculations, and Firestore service.
+- `src/app/core/balance/`: balance baseline model and Firestore service.
+- `src/app/core/currency/`: exchange-rate sync and money formatting.
 - `src/app/core/i18n/`: typed English/Greek translations and locale-aware labels.
 - `src/app/core/theme/`: persisted light/dark theme state.
+- `src/app/core/ui/`: shared UI primitives: the `app-icon` icon set and the dialog focus
+  directive (focus on open, Tab trapping, focus restore on close).
 - `src/app/core/pagination/`: pure pagination helper.
 - `src/app/core/errors/`: user-facing Firebase error mapping.
+
+### Styles
+
+- `src/styles.css`: global entry point; it only imports the partials in `src/styles/`.
+- `src/styles/tokens.css`: every color, radius, shadow, font, and motion value, for the light
+  and dark themes. Components must use these variables instead of literal colors, so a theme
+  is a token swap and never a per-component override.
+- `src/styles/base.css`, `controls.css`, `surfaces.css`, `overlays.css`, `data.css`: reset and
+  typography, buttons and form controls, cards and messages, dialogs and sheets, charts.
+- Category colors come from `categoryColor()` and reach CSS through the `--cat` custom property.
 
 ### Configuration and backend contract
 
@@ -105,6 +137,8 @@ helper under `core` and cover them with a nearby spec.
 - `scripts/verify-production-build.mjs`: rejects emulator config in production output.
 - `scripts/seed-test-expenses.mjs`: writes test records to a real Firestore project. Verify its
   `--project` and `--uid` arguments before running it.
+- `scripts/seed-emulator-demo.mjs`: fills the local emulators with demo accounts. It only talks
+  to `127.0.0.1` and the `demo-expense-io` project.
 
 The old `src/app/components/` and `src/app/sevice/` directories are empty. Do not place new
 code there; use `features` and `core`.
@@ -159,8 +193,9 @@ must require `request.auth.uid == uid`.
 - Keep `createdAt` immutable on updates; use `serverTimestamp()` for persisted audit fields.
 - Follow `.editorconfig`: two-space indentation and single quotes in TypeScript.
 - Add user-visible text through `src/app/core/i18n/translations.ts` in both English and Greek.
-- Put shared design tokens and global behavior in `src/styles.css`; keep feature-specific styles
-  beside the feature component.
+- Put shared design tokens and reusable building blocks in the `src/styles/` partials; keep
+  feature-specific styles beside the feature component. Use the token variables for every
+  color so both themes keep working.
 - Do not hand-edit generated output in `dist/`, `.angular/`, or `firebase.generated.ts`.
 - Never commit `.env`, `.firebaserc`, service-account files, OAuth secrets, or private keys.
 

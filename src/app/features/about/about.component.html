@@ -1,13 +1,13 @@
 <main class="about-shell">
   <header class="about-topbar">
     <a class="brand" routerLink="/" [attr.aria-label]="t('brand.home')">
-      <span class="brand-mark">E</span>
-      <span>Expense.io</span>
+      <img class="brand-logo" src="favicon.svg" alt="">
+      <span class="brand-name">Expense<span>.io</span></span>
     </a>
 
     <nav class="about-actions" [attr.aria-label]="t('about.navigation')">
       <button
-        class="about-theme-toggle"
+        class="icon-btn"
         type="button"
         role="switch"
         [attr.aria-checked]="theme.isDark()"
@@ -19,48 +19,18 @@
         [attr.title]="t('settings.darkMode')"
         (click)="theme.toggle()"
       >
-        @if (theme.isDark()) {
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
-        } @else {
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2"></path>
-            <path d="M12 20v2"></path>
-            <path d="m4.93 4.93 1.42 1.42"></path>
-            <path d="m17.66 17.66 1.41 1.41"></path>
-            <path d="M2 12h2"></path>
-            <path d="M20 12h2"></path>
-            <path d="m6.34 17.66-1.41 1.41"></path>
-            <path d="m19.07 4.93-1.41 1.41"></path>
-          </svg>
-        }
+        <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" />
       </button>
       <app-language-toggle />
       @if (user$ | async) {
-        <a class="button button-primary about-nav-link" routerLink="/">
-          {{ t('about.dashboard') }}
+        <a class="btn btn-primary btn-sm" routerLink="/">
+          <span>{{ t('about.dashboard') }}</span>
+          <app-icon name="arrow-right" />
         </a>
       } @else {
-        <a class="button button-primary about-nav-link" routerLink="/auth">
-          {{ t('about.signIn') }}
+        <a class="btn btn-primary btn-sm" routerLink="/auth">
+          <span>{{ t('about.signIn') }}</span>
+          <app-icon name="arrow-right" />
         </a>
       }
     </nav>
@@ -111,10 +81,10 @@
     </div>
 
     <aside class="project-panel" aria-labelledby="project-panel-title">
-      <img src="favicon.png" alt="" aria-hidden="true">
+      <img class="project-logo" src="favicon.svg" alt="">
       <div>
-        <p class="eyebrow">{{ t('about.personalBadge') }}</p>
-        <h2 id="project-panel-title">Expense.io</h2>
+        <p class="project-eyebrow">{{ t('about.personalBadge') }}</p>
+        <h2 id="project-panel-title">Expense<span>.io</span></h2>
         <p>{{ t('about.stackDescription') }}</p>
       </div>
       <div class="project-badges" aria-hidden="true">
@@ -126,34 +96,25 @@
   </section>
 
   <section class="about-grid">
-    <article>
-      <span class="detail-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M20 21a8 8 0 0 0-16 0"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
+    <article class="card card-pad">
+      <span class="icon-tile" aria-hidden="true">
+        <app-icon name="user" />
       </span>
       <h2>{{ t('about.creatorTitle') }}</h2>
       <p>{{ t('about.creatorDescription') }}</p>
     </article>
 
-    <article>
-      <span class="detail-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M12 2v20"></path>
-          <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"></path>
-        </svg>
+    <article class="card card-pad">
+      <span class="icon-tile icon-tile-accent" aria-hidden="true">
+        <app-icon name="wallet" />
       </span>
       <h2>{{ t('about.projectTitle') }}</h2>
       <p>{{ t('about.projectDescription') }}</p>
     </article>
 
-    <article>
-      <span class="detail-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <path d="M16 18 22 12 16 6"></path>
-          <path d="M8 6 2 12 8 18"></path>
-        </svg>
+    <article class="card card-pad">
+      <span class="icon-tile icon-tile-positive" aria-hidden="true">
+        <app-icon name="zap" />
       </span>
       <h2>{{ t('about.stackTitle') }}</h2>
       <p>{{ t('about.stackDescription') }}</p>

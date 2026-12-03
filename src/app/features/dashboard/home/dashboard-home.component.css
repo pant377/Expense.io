@@ -1,0 +1,683 @@
+:host {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+  container: home / inline-size;
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
+/* Phones stack the cards in source order; wide layouts place them by area below. */
+.home-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.home-actions {
+  display: none;
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  align-content: space-between;
+  gap: 1.15rem;
+  padding: 1.35rem;
+  overflow: hidden;
+  color: var(--hero-text);
+  background:
+    radial-gradient(34rem 20rem at 108% -22%, rgba(246, 180, 75, 0.34), rgba(246, 180, 75, 0) 62%),
+    radial-gradient(28rem 18rem at -12% 118%, rgba(62, 201, 182, 0.26), rgba(62, 201, 182, 0) 60%),
+    linear-gradient(135deg, var(--hero-from) 0%, var(--hero-mid) 52%, var(--hero-to) 100%);
+  border: 1px solid var(--hero-line);
+  border-radius: var(--radius-2xl);
+  box-shadow:
+    0 28px 48px -30px rgba(6, 43, 42, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  isolation: isolate;
+}
+
+/* Soft concentric rings behind the balance. */
+.hero::before {
+  position: absolute;
+  top: -150px;
+  right: -110px;
+  z-index: -1;
+  width: 320px;
+  height: 320px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 46px rgba(255, 255, 255, 0.028),
+    0 0 0 92px rgba(255, 255, 255, 0.02);
+  content: "";
+  pointer-events: none;
+}
+
+.hero-top {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hero-balance {
+  min-width: 0;
+}
+
+.hero-label {
+  color: var(--hero-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.hero-amount {
+  margin-top: 0.35rem;
+  font-size: clamp(2.1rem, 1.3rem + 3.6vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+.hero-actions {
+  display: none;
+  flex: none;
+  gap: 0.5rem;
+}
+
+.hero-btn {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.9rem 0 0.7rem;
+  color: var(--hero-button-text);
+  background: var(--hero-button);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) ease,
+    transform var(--duration-fast) ease;
+}
+
+.hero-btn:hover {
+  background: #fff;
+}
+
+.hero-btn:active {
+  transform: scale(0.98);
+}
+
+.hero-btn:focus-visible {
+  outline-color: #fff;
+}
+
+.hero-btn-ghost {
+  color: var(--hero-text);
+  background: var(--hero-glass);
+  border-color: var(--hero-line);
+}
+
+.hero-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.hero-btn app-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+/* Narrow cards put the amount on its own line so long figures are never cut off. */
+.hero-stat {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.45rem 0.55rem;
+  padding: 0.7rem 0.75rem;
+  background: var(--hero-glass);
+  border: 1px solid var(--hero-line);
+  border-radius: var(--radius-lg);
+}
+
+.hero-stat-icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+}
+
+.hero-stat-icon.is-income {
+  color: var(--hero-ink);
+  background: var(--hero-mint);
+}
+
+.hero-stat-icon.is-spending {
+  color: var(--amber-ink);
+  background: var(--brand-amber);
+}
+
+.hero-stat-icon app-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.hero-stat-copy {
+  display: contents;
+}
+
+.hero-stat-copy > small {
+  overflow: hidden;
+  color: var(--hero-text-muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-stat-copy > strong {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-meter {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.hero-meter-track {
+  height: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-pill);
+}
+
+.hero-meter-track > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--hero-mint), var(--brand-amber));
+  border-radius: inherit;
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+.hero-meter-track > span.is-over {
+  background: linear-gradient(90deg, var(--brand-amber), var(--inverse-negative));
+}
+
+.hero-meter > p {
+  color: var(--hero-text-muted);
+  font-size: 0.78rem;
+}
+
+/* ---------- Estimated balance ---------- */
+
+.balance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.balance-card > .totals {
+  margin-top: auto;
+}
+
+.balance-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.balance-copy {
+  min-width: 0;
+}
+
+.balance-copy > .stat-label {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+.balance-value {
+  overflow: hidden;
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.balance-note {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.balance-cta {
+  align-self: flex-start;
+}
+
+.totals {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.9rem;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.totals dt {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.totals dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.dot.is-income {
+  background: var(--positive);
+}
+
+.dot.is-spending {
+  background: var(--accent-strong);
+}
+
+/* ---------- Limits ---------- */
+
+.limits-card {
+  display: grid;
+  align-content: start;
+}
+
+.limit-gauges {
+  display: grid;
+  gap: 1rem;
+}
+
+.limit-gauge {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1rem;
+}
+
+.limit-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.limit-ring-value {
+  position: absolute;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.limit-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.05rem;
+}
+
+.limit-spent {
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.limit-of {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.limit-status {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  color: var(--positive);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.limit-gauge.is-over .limit-status,
+.limit-gauge.is-over .limit-ring-value {
+  color: var(--warning);
+}
+
+.limit-status app-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+/* ---------- Month spending ---------- */
+
+.month-body {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+}
+
+.month-chart,
+.month-categories {
+  min-width: 0;
+}
+
+.month-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.month-total {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.mini-chart {
+  display: grid;
+  height: 112px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  gap: clamp(2px, 0.5cqi, 5px);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.mini-col {
+  position: relative;
+  display: flex;
+  height: 100%;
+  align-items: flex-end;
+}
+
+/* A faint stub marks days without spending so the timeline stays readable. */
+.mini-col::before {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--surface-3);
+  border-radius: 2px 2px 0 0;
+  content: "";
+}
+
+.mini-col.is-future::before {
+  opacity: 0.5;
+}
+
+.mini-col > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 70%, #fff), var(--primary));
+  border-radius: 4px 4px 0 0;
+  transition: height var(--duration-slow) var(--ease-out);
+}
+
+.mini-col.is-today > span {
+  background: linear-gradient(180deg, var(--amber-light), var(--accent-strong));
+}
+
+.mini-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  color: var(--text-subtle);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-label {
+  margin-bottom: 0.35rem;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.month-categories .breakdown-row {
+  padding: 0.5rem 0;
+}
+
+.quiet-note {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ---------- Recent transactions ---------- */
+
+.recent-card > .card-header {
+  padding: 1.25rem 1.25rem 0;
+  margin-bottom: 0.5rem;
+}
+
+.recent-list {
+  display: grid;
+  padding: 0 0.6rem 0.75rem;
+}
+
+/* ---------- Upcoming ---------- */
+
+.upcoming-card {
+  display: grid;
+  align-content: start;
+}
+
+.upcoming-list {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.upcoming-list > li {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.upcoming-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.upcoming-copy > strong,
+.upcoming-copy > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upcoming-copy > strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.upcoming-copy > small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.upcoming-amount {
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- Wider layouts ---------- */
+
+@container home (min-width: 560px) {
+  .hero {
+    padding: 1.6rem;
+  }
+
+  .hero-actions {
+    display: flex;
+  }
+
+  .hero-stat {
+    display: flex;
+    gap: 0.7rem;
+  }
+
+  .hero-stat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+
+  .hero-stat-icon app-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .hero-stat-copy {
+    display: grid;
+    min-width: 0;
+  }
+
+  .hero-stat-copy > strong {
+    font-size: 1.15rem;
+  }
+
+  .limit-gauges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .month-body {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+}
+
+@container home (min-width: 880px) {
+  .home-actions {
+    display: flex;
+  }
+
+  .home-grid {
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+    grid-template-areas:
+      "hero balance"
+      "month upcoming"
+      "recent recent";
+    gap: 1.25rem;
+  }
+
+  .home-grid.has-limits {
+    grid-template-areas:
+      "hero balance"
+      "month limits"
+      "recent upcoming";
+  }
+
+  .home-grid.is-empty {
+    grid-template-areas:
+      "hero balance"
+      "welcome upcoming";
+  }
+
+  .home-grid.is-empty.has-limits {
+    grid-template-areas:
+      "hero balance"
+      "welcome limits"
+      "welcome upcoming";
+  }
+
+  .hero {
+    grid-area: hero;
+  }
+
+  .balance-card {
+    grid-area: balance;
+  }
+
+  .limits-card {
+    grid-area: limits;
+  }
+
+  .month-card {
+    grid-area: month;
+  }
+
+  .recent-card {
+    grid-area: recent;
+  }
+
+  .welcome-card {
+    grid-area: welcome;
+  }
+
+  .upcoming-card {
+    grid-area: upcoming;
+  }
+
+  .limit-gauges {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .welcome-card {
+    align-content: center;
+  }
+}

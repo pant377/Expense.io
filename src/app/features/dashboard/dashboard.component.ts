@@ -1,18 +1,27 @@
-import { AsyncPipe, CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import {
+  AsyncPipe,
+  CurrencyPipe,
+  DatePipe,
+  DecimalPipe,
+  Location,
+} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   HostListener,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Timestamp } from 'firebase/firestore';
 import {
   catchError,
@@ -28,6 +37,7 @@ import { CustomCategoryService } from '../../core/expenses/custom-category.servi
 
 import { AccountService } from '../../core/account/account.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { userInitials } from '../../core/auth/user-initials';
 import {
   BalanceBaseline,
   EMPTY_BALANCE_BASELINE,
@@ -56,8 +66,19 @@ import {
   TransactionType,
   eurosToCents,
 } from '../../core/expenses/expense.model';
+import { categoryColor } from '../../core/expenses/category-color';
 import { CategoryIconComponent } from '../../core/expenses/category-icon.component';
+import {
+  ChartScale,
+  buildChartScale,
+  chartBarPercent,
+} from '../../core/expenses/chart-scale';
 import { buildExpenseCsv } from '../../core/expenses/expense-export';
+import {
+  ExpenseDayGroup,
+  calendarDayDifference,
+  groupExpensesByDay,
+} from '../../core/expenses/expense-groups';
 import {
   PdfStatementTransactionDraft,
   PdfStatementBalanceSnapshot,
@@ -84,11 +105,13 @@ import {
 import {
   RecurringExpenseSchedule,
   RecurringFrequency,
+  upcomingRecurringSchedules,
 } from '../../core/expenses/recurring-expense.model';
 import { RecurringExpenseService } from '../../core/expenses/recurring-expense.service';
+import { formatDateKey } from '../../core/i18n/date-labels';
 import { LanguageService } from '../../core/i18n/language.service';
 import { LanguageToggleComponent } from '../../core/i18n/language-toggle.component';
-import { TranslationKey } from '../../core/i18n/translations';
+import { AppLanguage, TranslationKey } from '../../core/i18n/translations';
 import { DismissibleMessageComponent } from '../../core/messages/dismissible-message.component';
 import {
   EMPTY_SPENDING_LIMITS,
@@ -98,12 +121,41 @@ import {
 } from '../../core/limits/spending-limit.model';
 import { SpendingLimitService } from '../../core/limits/spending-limit.service';
 import { CurrencyService } from '../../core/currency/currency.service';
+import { formatMoney } from '../../core/currency/format-money';
 import { paginateItems } from '../../core/pagination/pagination';
 import { ThemeService } from '../../core/theme/theme.service';
+import { DialogFocusDirective } from '../../core/ui/dialog-focus.directive';
+import { IconComponent, IconName } from '../../core/ui/icon.component';
+import {
+  DashboardView,
+  dashboardViewFromPath,
+  dashboardViewPath,
+} from './dashboard-view';
+import { DashboardHomeComponent } from './home/dashboard-home.component';
+import { TransactionRowComponent } from './transaction-row/transaction-row.component';
 
 interface PieSegment extends CategoryBreakdown {
   path: string;
 }
+
+interface NavigationItem {
+  view: DashboardView;
+  icon: IconName;
+  label: TranslationKey;
+}
+
+interface ToastMessage {
+  type: 'success' | 'error';
+  message: string;
+}
+
+interface ConfirmationRequest {
+  title: string;
+  message: string;
+  confirmLabel: string;
+}
+
+type TransactionFormTarget = 'create' | 'edit';
 
 interface StatementImportReviewItem extends PdfStatementTransactionDraft {
   selected: boolean;
@@ -119,20 +171,9 @@ interface PdfTextItem {
   transform?: readonly unknown[];
 }
 
-type DashboardSection =
-  | 'transaction'
-  | 'limits'
-  | 'analytics'
-  | 'activity';
-
-const MOBILE_COLLAPSED_SECTIONS_STORAGE_KEY =
-  'expense-io-mobile-collapsed-sections';
-const MOBILE_COLLAPSIBLE_DASHBOARD_SECTIONS = [
-  'transaction',
-  'limits',
-  'analytics',
-  'activity',
-] as const satisfies readonly DashboardSection[];
+const LAST_PAYMENT_METHOD_STORAGE_KEY = 'expense-io-last-payment-method';
+const SUCCESS_TOAST_DURATION_MS = 4_000;
+const ERROR_TOAST_DURATION_MS = 8_000;
 
 @Component({
   selector: 'app-dashboard',
@@ -142,38 +183,20 @@ const MOBILE_COLLAPSIBLE_DASHBOARD_SECTIONS = [
     DatePipe,
     DecimalPipe,
     CategoryIconComponent,
+    DashboardHomeComponent,
+    DialogFocusDirective,
     DismissibleMessageComponent,
+    IconComponent,
     LanguageToggleComponent,
     ReactiveFormsModule,
     RouterLink,
+    TransactionRowComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {
-  private readonly mobileViewport = window.matchMedia('(max-width: 600px)');
-  private readonly handleMobileViewportChange = (event: MediaQueryListEvent): void => {
-    if (event.matches) {
-      this.collapsedSections.set(this.loadMobileCollapsedSections());
-      return;
-    }
-
-    this.collapsedSections.set(new Set());
-  };
-  private readonly categoryColors: Record<ExpenseCategory, string> = {
-    Food: '#e0a33c',
-    Transport: '#8a67b1',
-    Vehicle: '#d97b42',
-    Home: '#4d9ac8',
-    Health: '#d76a77',
-    Leisure: '#5fa98f',
-    Subscriptions: '#b06aa5',
-    FinancialExpenses: '#b65f55',
-    Investments: '#238f85',
-    Gift: '#d45d96',
-    Other: '#718096',
-  };
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly accountService = inject(AccountService);
   private readonly authService = inject(AuthService);
@@ -188,6 +211,8 @@ export class DashboardComponent {
   private readonly customCategoryService = inject(CustomCategoryService);
   private readonly currencyService = inject(CurrencyService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);
   readonly language = inject(LanguageService);
   readonly theme = inject(ThemeService);
@@ -198,6 +223,12 @@ export class DashboardComponent {
     return [...EXPENSE_CATEGORIES, ...this.customCategories()];
   }
 
+  readonly navigationItems: readonly NavigationItem[] = [
+    { view: 'home', icon: 'home', label: 'nav.home' },
+    { view: 'activity', icon: 'transactions', label: 'nav.transactions' },
+    { view: 'analytics', icon: 'chart', label: 'nav.analytics' },
+    { view: 'settings', icon: 'settings', label: 'nav.settings' },
+  ];
   readonly categories = EXPENSE_CATEGORIES;
   readonly transactionTypes = TRANSACTION_TYPES;
   readonly currencies = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD'];
@@ -207,7 +238,16 @@ export class DashboardComponent {
     'merged',
   ] as const;
   readonly paymentMethods = PAYMENT_METHODS;
+  readonly recurringFrequencies: readonly RecurringFrequency[] = ['weekly', 'monthly'];
+  readonly pageSizes = [10, 25, 50] as const;
   readonly months = Array.from({ length: 12 }, (_, value) => value);
+  readonly activeView = signal<DashboardView>('home');
+  readonly composerOpen = signal(false);
+  readonly newCategoryTarget = signal<TransactionFormTarget | null>(null);
+  readonly newCategoryError = signal('');
+  readonly toast = signal<ToastMessage | null>(null);
+  readonly confirmation = signal<ConfirmationRequest | null>(null);
+  private readonly chartScroll = viewChild<ElementRef<HTMLElement>>('chartScroll');
   readonly isSaving = signal(false);
   readonly isSavingLimits = signal(false);
   readonly isSavingBalanceBaseline = signal(false);
@@ -232,11 +272,9 @@ export class DashboardComponent {
   readonly recurringError = signal('');
   readonly accountDeleteError = signal('');
   readonly loadError = signal('');
-  readonly settingsOpen = signal(false);
   readonly deleteAccountOpen = signal(false);
   readonly recurringOpen = signal(false);
   readonly statementImportOpen = signal(false);
-  readonly categoryMenuOpen = signal(false);
   readonly expensePendingDelete = signal<Expense | null>(null);
   readonly expensePendingEdit = signal<Expense | null>(null);
   readonly recurringSchedules = signal<RecurringExpenseSchedule[]>([]);
@@ -250,9 +288,8 @@ export class DashboardComponent {
   });
   readonly hoveredPieCategory = signal<CategoryBreakdown | null>(null);
   readonly expensePage = signal(1);
-  readonly expensePageSize = signal(5);
+  readonly expensePageSize = signal<number>(this.pageSizes[0]);
   readonly expenseFiltersOpen = signal(false);
-  readonly collapsedSections = signal<ReadonlySet<DashboardSection>>(new Set());
   readonly expenseListFilters = signal<ExpenseListFilters>({
     ...EMPTY_EXPENSE_LIST_FILTERS,
   });
@@ -276,6 +313,24 @@ export class DashboardComponent {
   private readonly photoUrlRequests = new Set<string>();
   private activePhotoPaths = new Set<string>();
   private readonly maxStatementPdfBytes = 12 * 1024 * 1024;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private confirmationResolver: ((confirmed: boolean) => void) | null = null;
+  /** True while the browser history entry right behind the current view is the home view. */
+  private homeIsPreviousEntry = false;
+
+  /** Any dialog or sheet that covers the page. */
+  private readonly overlayOpen = computed(
+    () =>
+      this.composerOpen() ||
+      this.deleteAccountOpen() ||
+      this.recurringOpen() ||
+      this.statementImportOpen() ||
+      this.confirmation() !== null ||
+      this.expensePendingDelete() !== null ||
+      this.expensePendingEdit() !== null ||
+      this.selectedBreakdownCategory() !== null ||
+      this.selectedChartPoint() !== null,
+  );
 
   readonly expenseForm = this.formBuilder.group({
     description: [
@@ -289,7 +344,7 @@ export class DashboardComponent {
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
     category: ['Food' as ExpenseCategory, Validators.required],
     transactionType: ['expense' as TransactionType, Validators.required],
-    paymentMethod: ['' as PaymentMethod | '', Validators.required],
+    paymentMethod: [this.rememberedPaymentMethod(), Validators.required],
     occurredAt: [this.today(), Validators.required],
     recurring: [false],
     frequency: ['monthly' as RecurringFrequency, Validators.required],
@@ -346,35 +401,49 @@ export class DashboardComponent {
   });
 
   constructor() {
-    this.mobileViewport.addEventListener('change', this.handleMobileViewportChange);
-    this.collapsedSections.set(
-      this.mobileViewport.matches ? this.loadMobileCollapsedSections() : new Set(),
-    );
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((parameters) => {
+      const view = dashboardViewFromPath(parameters.get('view'));
+
+      if (view !== this.activeView()) {
+        this.activeView.set(view);
+        window.scrollTo({ top: 0 });
+      }
+    });
 
     this.destroyRef.onDestroy(() => {
-      this.mobileViewport.removeEventListener('change', this.handleMobileViewportChange);
+      this.clearToastTimer();
+      this.confirmationResolver?.(false);
       this.revokePreviewUrl(this.newExpensePhotoPreviewUrl());
       this.revokePreviewUrl(this.editExpensePhotoPreviewUrl());
       document.body.classList.remove('modal-open');
     });
 
     effect(() => {
-      const isAnyModalOpen =
-        this.settingsOpen() ||
-        this.deleteAccountOpen() ||
-        this.recurringOpen() ||
-        this.statementImportOpen() ||
-        this.expensePendingDelete() !== null ||
-        this.expensePendingEdit() !== null ||
-        this.selectedBreakdownCategory() !== null ||
-        this.selectedChartPoint() !== null;
+      document.body.classList.toggle('modal-open', this.overlayOpen());
+    });
 
-      if (isAnyModalOpen) {
-        document.body.classList.add('modal-open');
-      } else {
-        document.body.classList.remove('modal-open');
+    effect(() => {
+      const scroller = this.chartScroll()?.nativeElement;
+
+      // Re-centers whenever the chart appears or its period changes.
+      this.analyticsFilters();
+
+      if (scroller) {
+        afterNextRender(() => this.centerCurrentChartPoint(scroller), {
+          injector: this.injector,
+        });
       }
     });
+  }
+
+  /** On narrow screens the daily chart scrolls sideways; keep the current day in view. */
+  private centerCurrentChartPoint(scroller: HTMLElement): void {
+    const current = scroller.querySelector<HTMLElement>('.chart-col.is-today');
+
+    if (current) {
+      scroller.scrollLeft =
+        current.offsetLeft - (scroller.clientWidth - current.offsetWidth) / 2;
+    }
   }
 
   private readonly expenseViewModel$ = this.authService.user$.pipe(
@@ -558,39 +627,70 @@ export class DashboardComponent {
         return null;
       }
 
+      const baseCurrency = viewModel.limits.baseCurrency || 'EUR';
+      const locale = this.language.localeFor(language);
+      const hasListFilters = hasExpenseListFilters(expenseListFilters);
       const filteredExpenses = buildExpenseList(
         viewModel.expenses,
         expenseListFilters,
       );
+      const analytics = buildExpenseAnalytics(
+        viewModel.expenses,
+        filters,
+        baseCurrency,
+        viewModel.rates,
+        locale,
+      );
+      const expensePagination = paginateItems(
+        filteredExpenses,
+        expensePage,
+        expensePageSize,
+      );
 
       return {
         ...viewModel,
+        baseCurrency,
         limitSummary: buildSpendingLimitSummary(
           viewModel.expenses,
           viewModel.limits,
           viewModel.rates,
         ),
-        analytics: buildExpenseAnalytics(
-          viewModel.expenses,
-          filters,
-          viewModel.limits.baseCurrency || 'EUR',
-          viewModel.rates,
-          this.language.localeFor(language),
-        ),
+        analytics,
         analyticsFilters: filters,
+        chartScale: buildChartScale(
+          analytics.points.map((point) => point.amountCents),
+          filters.transactionType === 'merged',
+        ),
         availableYears: availableTransactionYears(
           viewModel.expenses,
           filters.transactionType,
           new Date().getFullYear(),
           filters.year,
         ),
+        overview: buildExpenseAnalytics(
+          viewModel.expenses,
+          this.currentMonthSpendingFilters(),
+          baseCurrency,
+          viewModel.rates,
+          locale,
+        ),
+        recentExpenses: (hasListFilters
+          ? buildExpenseList(viewModel.expenses, EMPTY_EXPENSE_LIST_FILTERS)
+          : filteredExpenses
+        ).slice(0, 6),
+        upcomingSchedules: upcomingRecurringSchedules(
+          viewModel.recurringSchedules,
+          4,
+        ),
         expenseListFilters,
         filteredExpenses,
-        hasExpenseListFilters: hasExpenseListFilters(expenseListFilters),
-        expensePagination: paginateItems(
+        hasExpenseListFilters: hasListFilters,
+        expensePagination,
+        expenseGroups: groupExpensesByDay(
+          expensePagination.items,
           filteredExpenses,
-          expensePage,
-          expensePageSize,
+          baseCurrency,
+          viewModel.rates,
         ),
       };
     }),
@@ -659,22 +759,82 @@ export class DashboardComponent {
       }
       this.expensePage.set(1);
       this.clearNewExpensePhoto();
+      this.rememberPaymentMethod(paymentMethod);
       this.expenseForm.reset({
         description: '',
         amount: null,
         category: 'Food',
         transactionType: 'expense',
-        paymentMethod: '',
+        paymentMethod,
         occurredAt: this.today(),
         recurring: false,
         frequency: 'monthly',
         currency: this.spendingLimitForm.get('baseCurrency')?.value || 'EUR',
       });
+      this.newCategoryTarget.set(null);
+      this.composerOpen.set(false);
+      this.showToast(
+        this.t(recurring ? 'toast.recurringAdded' : 'toast.transactionAdded'),
+      );
     } catch (error: unknown) {
       this.actionError.set(firebaseErrorMessage(error, this.language.current()));
     } finally {
       this.isSaving.set(false);
     }
+  }
+
+  openComposer(type?: TransactionType): void {
+    this.actionError.set('');
+
+    if (this.expenseForm.pristine) {
+      this.expenseForm.controls.occurredAt.setValue(this.today());
+    }
+
+    if (type) {
+      this.expenseForm.controls.transactionType.setValue(type);
+    }
+
+    this.composerOpen.set(true);
+  }
+
+  closeComposer(): void {
+    if (!this.isSaving()) {
+      this.composerOpen.set(false);
+      this.newCategoryTarget.set(null);
+      this.newCategoryError.set('');
+    }
+  }
+
+  /** Switches between the dashboard views, keeping one "back" step to the home view. */
+  navigateTo(view: DashboardView): Promise<boolean> {
+    if (view === this.activeView()) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return Promise.resolve(true);
+    }
+
+    if (view === 'home' && this.homeIsPreviousEntry) {
+      this.homeIsPreviousEntry = false;
+      this.location.back();
+      return Promise.resolve(true);
+    }
+
+    const leavingHome = this.activeView() === 'home';
+
+    if (leavingHome) {
+      this.homeIsPreviousEntry = true;
+    }
+
+    return this.router.navigate(['/', ...viewPathSegments(view)], {
+      replaceUrl: !leavingHome,
+    });
+  }
+
+  initials(user: { displayName: string | null; email: string | null }): string {
+    return userInitials(user.displayName, user.email);
+  }
+
+  setLanguage(language: AppLanguage): void {
+    this.language.setLanguage(language);
   }
 
   async saveSpendingLimits(): Promise<void> {
@@ -731,16 +891,23 @@ export class DashboardComponent {
     }
   }
 
-  toggleCategoryMenu(event: MouseEvent): void {
-    event.stopPropagation();
-    this.categoryMenuOpen.update((open) => !open);
+  selectCategory(
+    category: ExpenseCategory,
+    target: TransactionFormTarget = 'create',
+  ): void {
+    const control = this.categoryControl(target);
+
+    control.setValue(category);
+    control.markAsDirty();
   }
 
-  selectCategory(category: ExpenseCategory, event: MouseEvent): void {
-    event.stopPropagation();
-    this.expenseForm.controls.category.setValue(category);
-    this.expenseForm.controls.category.markAsDirty();
-    this.categoryMenuOpen.set(false);
+  toggleNewCategory(target: TransactionFormTarget): void {
+    this.newCategoryError.set('');
+    this.newCategoryTarget.update((current) => (current === target ? null : target));
+  }
+
+  paymentIcon(method: PaymentMethod): IconName {
+    return method === 'cash' ? 'cash' : method === 'card' ? 'card' : 'bank';
   }
 
   selectExpensePhoto(event: Event, target: 'create' | 'edit'): void {
@@ -831,12 +998,12 @@ export class DashboardComponent {
     this.statementImportError.set('');
 
     if (!this.isPdfFile(file)) {
-      this.statementImportError.set(this.t('import.pdfTypeError'));
+      this.showToast(this.t('import.pdfTypeError'), 'error');
       return;
     }
 
     if (file.size <= 0 || file.size > this.maxStatementPdfBytes) {
-      this.statementImportError.set(this.t('import.pdfSizeError'));
+      this.showToast(this.t('import.pdfSizeError'), 'error');
       return;
     }
 
@@ -1053,7 +1220,8 @@ export class DashboardComponent {
       this.statementImportDrafts.set([]);
       this.detectedStatementBalance.set(null);
       this.statementImportFileName.set('');
-      this.statementImportSuccess.set(
+      this.statementImportSuccess.set('');
+      this.showToast(
         duplicateCount
           ? this.t('import.successWithSkipped', {
               count: uniqueDrafts.length,
@@ -1118,19 +1286,67 @@ export class DashboardComponent {
   }
 
   categoryColor(category: ExpenseCategory): string {
-    return this.categoryColors[category as keyof typeof this.categoryColors] || '#718096';
+    return categoryColor(category);
+  }
+
+  /** Steps the analytics period one month or one year backwards or forwards. */
+  stepAnalyticsPeriod(direction: -1 | 1): void {
+    const filters = this.analyticsFilters();
+
+    if (filters.mode === 'year') {
+      const year = filters.year + direction;
+
+      if (year >= 1900 && year <= 2200) {
+        this.updateAndSaveAnalyticsFilters({ year });
+      }
+      return;
+    }
+
+    const target = new Date(filters.year, filters.month + direction, 1);
+
+    if (target.getFullYear() >= 1900 && target.getFullYear() <= 2200) {
+      this.updateAndSaveAnalyticsFilters({
+        year: target.getFullYear(),
+        month: target.getMonth(),
+      });
+    }
+  }
+
+  /** Marks the bar of the current day or month when the chart shows the current period. */
+  isCurrentChartPoint(index: number, filters: AnalyticsFilters): boolean {
+    const now = new Date();
+
+    if (filters.year !== now.getFullYear()) {
+      return false;
+    }
+
+    return filters.mode === 'year'
+      ? index === now.getMonth()
+      : filters.month === now.getMonth() && index === now.getDate() - 1;
+  }
+
+  barPercent(amountCents: number, scale: ChartScale): number {
+    return chartBarPercent(amountCents, scale);
+  }
+
+  money(amountCents: number, currency: string, digits = '1.2-2'): string {
+    return formatMoney(amountCents, currency, this.language.locale(), digits);
   }
 
   readonly categoryError = signal('');
-  readonly dropdownCategoryError = signal('');
   readonly isSavingCategory = signal(false);
 
-  async addCustomCategoryFromDropdown(nameInput: HTMLInputElement, event: Event): Promise<void> {
+  /** Creates a custom category from a transaction form and selects it there. */
+  async createCategoryInForm(
+    nameInput: HTMLInputElement,
+    target: TransactionFormTarget,
+    event: Event,
+  ): Promise<void> {
     event.stopPropagation();
     event.preventDefault();
     const name = nameInput.value.trim();
     if (!name || name.length > 50) {
-      this.dropdownCategoryError.set(this.t('settings.categoryInvalid'));
+      this.newCategoryError.set(this.t('settings.categoryInvalid'));
       return;
     }
 
@@ -1138,7 +1354,7 @@ export class DashboardComponent {
       (cat) => cat.toLowerCase() === name.toLowerCase(),
     );
     if (exists) {
-      this.dropdownCategoryError.set(this.t('settings.categoryExists'));
+      this.newCategoryError.set(this.t('settings.categoryExists'));
       return;
     }
 
@@ -1147,18 +1363,21 @@ export class DashboardComponent {
       return;
     }
 
-    this.dropdownCategoryError.set('');
+    this.isSavingCategory.set(true);
+    this.newCategoryError.set('');
 
     try {
       const updated = [...this.customCategories(), name];
       await this.customCategoryService.saveCustomCategories(user.uid, updated);
       nameInput.value = '';
-      this.expenseForm.controls.category.setValue(name);
-      this.categoryMenuOpen.set(false);
+      this.selectCategory(name, target);
+      this.newCategoryTarget.set(null);
     } catch (error: unknown) {
-      this.dropdownCategoryError.set(
+      this.newCategoryError.set(
         firebaseErrorMessage(error, this.language.current()),
       );
+    } finally {
+      this.isSavingCategory.set(false);
     }
   }
 
@@ -1223,31 +1442,34 @@ export class DashboardComponent {
     this.hoveredPieCategory.set(category);
   }
 
-  openSettings(): void {
+  openLimitSettings(): void {
+    void this.showSettingsSection('limit-settings');
+  }
+
+  openBalanceSettings(): void {
+    void this.showSettingsSection('balance-settings');
+  }
+
+  /** Opens the settings view and brings one of its sections into view. */
+  private async showSettingsSection(sectionId: string): Promise<void> {
     this.limitError.set('');
     this.limitSuccess.set('');
     this.balanceBaselineError.set('');
     this.balanceBaselineSuccess.set('');
-    this.settingsOpen.set(true);
-  }
+    await this.navigateTo('settings');
 
-  closeSettings(): void {
-    if (!this.isSavingLimits() && !this.isSavingBalanceBaseline()) {
-      this.settingsOpen.set(false);
-    }
-  }
+    afterNextRender(
+      () => {
+        const section = document.getElementById(sectionId);
 
-  openBalanceSettings(): void {
-    this.openSettings();
-    afterNextRender(() => {
-      const title = document.getElementById('balance-settings-title');
-      title?.focus({ preventScroll: true });
-      title?.scrollIntoView({ block: 'nearest' });
-    }, { injector: this.injector });
+        section?.scrollIntoView({ block: 'start' });
+        section?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   openDeleteAccount(): void {
-    this.settingsOpen.set(false);
     this.accountDeleteError.set('');
     this.deleteAccountForm.reset({
       confirmation: '',
@@ -1307,7 +1529,11 @@ export class DashboardComponent {
       return;
     }
 
-    const confirmed = window.confirm(this.t('settings.resetConfirmation'));
+    const confirmed = await this.confirm({
+      title: this.t('confirm.resetTitle'),
+      message: this.t('settings.resetConfirmation'),
+      confirmLabel: this.t('settings.resetExpenses'),
+    });
     if (!confirmed) {
       return;
     }
@@ -1315,9 +1541,10 @@ export class DashboardComponent {
     this.isResettingExpenses.set(true);
     try {
       await this.accountService.resetUserExpenses(user.uid);
-      this.closeSettings();
+      this.expensePage.set(1);
+      this.showToast(this.t('toast.expensesReset'));
     } catch (error: unknown) {
-      window.alert(firebaseErrorMessage(error, this.language.current()));
+      this.showToast(firebaseErrorMessage(error, this.language.current()), 'error');
     } finally {
       this.isResettingExpenses.set(false);
     }
@@ -1333,12 +1560,14 @@ export class DashboardComponent {
       return;
     }
 
-    const confirmed = window.confirm(
-      this.t('analytics.eraseBarConfirmation', {
+    const confirmed = await this.confirm({
+      title: this.t('confirm.eraseBarTitle'),
+      message: this.t('analytics.eraseBarConfirmation', {
         count: transactions.length,
         period: periodLabel,
       }),
-    );
+      confirmLabel: this.t('common.delete'),
+    });
 
     if (!confirmed) {
       return;
@@ -1351,6 +1580,9 @@ export class DashboardComponent {
       await this.expenseService.deleteExpenses(user.uid, transactions);
       this.expensePage.set(1);
       this.selectedChartPoint.set(null);
+      this.showToast(
+        this.t('toast.transactionsDeleted', { count: transactions.length }),
+      );
     } catch (error: unknown) {
       this.chartPointDeleteError.set(
         firebaseErrorMessage(error, this.language.current()),
@@ -1399,8 +1631,40 @@ export class DashboardComponent {
     this.expensePage.set(1);
   }
 
+  /** Number of filters that live in the collapsible filter panel. */
+  advancedFilterCount(filters: ExpenseListFilters): number {
+    return [
+      filters.category !== 'All',
+      filters.paymentMethod !== 'All',
+      Boolean(filters.dateFrom),
+      Boolean(filters.dateTo),
+    ].filter(Boolean).length;
+  }
+
+  dayGroupLabel(group: ExpenseDayGroup): string {
+    const today = new Date();
+    const daysAgo = calendarDayDifference(group.date, today);
+
+    if (daysAgo === 0) {
+      return this.t('date.today');
+    }
+
+    if (daysAgo === 1) {
+      return this.t('date.yesterday');
+    }
+
+    return new Intl.DateTimeFormat(this.language.locale(), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      ...(group.date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
+    }).format(group.date);
+  }
+
   openEditExpense(expense: Expense): void {
     this.editError.set('');
+    this.newCategoryTarget.set(null);
+    this.newCategoryError.set('');
     this.clearEditExpensePhoto();
     this.editExpensePhotoRemoved.set(false);
     this.expensePendingEdit.set(expense);
@@ -1421,7 +1685,20 @@ export class DashboardComponent {
       this.editExpensePhotoRemoved.set(false);
       this.expensePendingEdit.set(null);
       this.editError.set('');
+      this.newCategoryTarget.set(null);
     }
+  }
+
+  /** Leaves the edit dialog and asks for confirmation before deleting its transaction. */
+  deleteFromEdit(): void {
+    const expense = this.expensePendingEdit();
+
+    if (!expense || this.isUpdatingExpense()) {
+      return;
+    }
+
+    this.cancelEditExpense();
+    this.requestDelete(expense);
   }
 
   async saveEditedExpense(): Promise<void> {
@@ -1482,6 +1759,8 @@ export class DashboardComponent {
       this.clearEditExpensePhoto();
       this.editExpensePhotoRemoved.set(false);
       this.expensePendingEdit.set(null);
+      this.newCategoryTarget.set(null);
+      this.showToast(this.t('toast.transactionUpdated'));
     } catch (error: unknown) {
       this.editError.set(firebaseErrorMessage(error, this.language.current()));
     } finally {
@@ -1615,6 +1894,7 @@ export class DashboardComponent {
         expense.photoStoragePath,
       );
       this.expensePendingDelete.set(null);
+      this.showToast(this.t('toast.transactionDeleted'));
     } catch (error: unknown) {
       this.deleteError.set(firebaseErrorMessage(error, this.language.current()));
     } finally {
@@ -1627,75 +1907,71 @@ export class DashboardComponent {
     await this.router.navigateByUrl('/auth');
   }
 
-  isSectionCollapsed(section: DashboardSection): boolean {
-    return this.collapsedSections().has(section);
+  dismissToast(): void {
+    this.clearToastTimer();
+    this.toast.set(null);
   }
 
-  jumpToSection(section: DashboardSection, element: HTMLElement): void {
-    if (this.isSectionCollapsed(section)) {
-      this.toggleSection(section);
-    }
+  /** Settles the open confirmation dialog. */
+  resolveConfirmation(confirmed: boolean): void {
+    const resolve = this.confirmationResolver;
 
-    afterNextRender(() => {
-      element.focus({ preventScroll: true });
-      element.scrollIntoView({ block: 'start' });
-    }, { injector: this.injector });
+    this.confirmationResolver = null;
+    this.confirmation.set(null);
+    resolve?.(confirmed);
   }
 
-  toggleSection(section: DashboardSection): void {
-    if (!this.mobileViewport.matches) {
-      return;
-    }
+  private confirm(request: ConfirmationRequest): Promise<boolean> {
+    this.confirmationResolver?.(false);
+    this.confirmation.set(request);
 
-    const next = new Set(this.collapsedSections());
-
-    if (next.has(section)) {
-      next.delete(section);
-    } else {
-      next.add(section);
-    }
-
-    this.collapsedSections.set(next);
-    this.saveMobileCollapsedSections(next);
+    return new Promise<boolean>((resolve) => {
+      this.confirmationResolver = resolve;
+    });
   }
 
-  private loadMobileCollapsedSections(): ReadonlySet<DashboardSection> {
-    try {
-      const storedSections = window.localStorage.getItem(
-        MOBILE_COLLAPSED_SECTIONS_STORAGE_KEY,
-      );
-
-      if (!storedSections) {
-        return new Set();
-      }
-
-      const parsedSections: unknown = JSON.parse(storedSections);
-
-      if (!Array.isArray(parsedSections)) {
-        return new Set();
-      }
-
-      return new Set(parsedSections.filter(isMobileCollapsibleDashboardSection));
-    } catch {
-      return new Set();
-    }
-  }
-
-  private saveMobileCollapsedSections(
-    sections: ReadonlySet<DashboardSection>,
-  ): void {
-    const persistedSections = MOBILE_COLLAPSIBLE_DASHBOARD_SECTIONS.filter(
-      (section) => sections.has(section),
+  private showToast(message: string, type: ToastMessage['type'] = 'success'): void {
+    this.clearToastTimer();
+    this.toast.set({ type, message });
+    this.toastTimer = setTimeout(
+      () => this.toast.set(null),
+      type === 'error' ? ERROR_TOAST_DURATION_MS : SUCCESS_TOAST_DURATION_MS,
     );
+  }
 
-    try {
-      window.localStorage.setItem(
-        MOBILE_COLLAPSED_SECTIONS_STORAGE_KEY,
-        JSON.stringify(persistedSections),
-      );
-    } catch {
-      // Collapsed sections still work for the current mobile session.
+  private clearToastTimer(): void {
+    if (this.toastTimer !== null) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
     }
+  }
+
+  private categoryControl(target: TransactionFormTarget) {
+    return target === 'create'
+      ? this.expenseForm.controls.category
+      : this.editExpenseForm.controls.category;
+  }
+
+  private rememberedPaymentMethod(): PaymentMethod | '' {
+    try {
+      const stored = window.localStorage.getItem(LAST_PAYMENT_METHOD_STORAGE_KEY);
+
+      return PAYMENT_METHODS.find((method) => method === stored) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private rememberPaymentMethod(method: PaymentMethod): void {
+    try {
+      window.localStorage.setItem(LAST_PAYMENT_METHOD_STORAGE_KEY, method);
+    } catch {
+      // The form simply starts without a preselected method next time.
+    }
+  }
+
+  private currentMonthSpendingFilters(): AnalyticsFilters {
+    return { ...this.defaultAnalyticsFilters(), transactionType: 'expense' };
   }
 
   toggleExpenseFilters(): void {
@@ -1773,35 +2049,50 @@ export class DashboardComponent {
   }
 
   formatDateKey(dateKey: string): string {
-    const [year, month, day] = dateKey.split('-').map(Number);
-
-    if (!year || !month || !day) {
-      return dateKey;
-    }
-
-    return new Intl.DateTimeFormat(this.language.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(new Date(year, month - 1, day, 12));
+    return formatDateKey(dateKey, this.language.locale());
   }
 
-  @HostListener('document:click')
-  closeCategoryMenu(): void {
-    this.categoryMenuOpen.set(false);
-  }
-
+  /** Escape closes only the topmost dialog. */
   @HostListener('document:keydown.escape')
   handleEscape(): void {
-    this.categoryMenuOpen.set(false);
-    this.cancelDelete();
-    this.closeSettings();
-    this.cancelDeleteAccount();
-    this.cancelEditExpense();
-    this.closeRecurringExpenses();
-    this.cancelStatementImport();
-    this.closeBreakdownTransactions();
-    this.closeChartPointTransactions();
+    if (this.confirmation()) {
+      this.resolveConfirmation(false);
+    } else if (this.expensePendingDelete()) {
+      this.cancelDelete();
+    } else if (this.deleteAccountOpen()) {
+      this.cancelDeleteAccount();
+    } else if (this.expensePendingEdit()) {
+      this.cancelEditExpense();
+    } else if (this.statementImportOpen()) {
+      this.cancelStatementImport();
+    } else if (this.selectedChartPoint()) {
+      this.closeChartPointTransactions();
+    } else if (this.selectedBreakdownCategory()) {
+      this.closeBreakdownTransactions();
+    } else if (this.recurringOpen()) {
+      this.closeRecurringExpenses();
+    } else if (this.composerOpen()) {
+      this.closeComposer();
+    }
+  }
+
+  /** Pressing "N" anywhere outside a field starts a new transaction. */
+  @HostListener('document:keydown', ['$event'])
+  handleShortcut(event: KeyboardEvent): void {
+    if (
+      event.code !== 'KeyN' ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.repeat ||
+      this.overlayOpen() ||
+      isEditableTarget(event.target)
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    this.openComposer();
   }
 
   private currentMonthTotal(
@@ -1989,10 +2280,11 @@ export class DashboardComponent {
       }
 
       if (!drafts.length) {
-        this.statementImportError.set(
+        this.showToast(
           duplicateCount
             ? this.t('import.onlyDuplicates', { count: duplicateCount })
             : this.t('import.empty'),
+          'error',
         );
         this.statementImportFileName.set('');
         return;
@@ -2000,6 +2292,7 @@ export class DashboardComponent {
 
       this.statementImportDrafts.set(drafts);
       this.detectedStatementBalance.set(statement.balance);
+      this.composerOpen.set(false);
       this.statementImportOpen.set(true);
       if (duplicateCount) {
         this.statementImportSuccess.set(
@@ -2008,7 +2301,7 @@ export class DashboardComponent {
       }
     } catch (error: unknown) {
       console.error('Statement PDF import failed.', error);
-      this.statementImportError.set(this.t('import.readError'));
+      this.showToast(this.t('import.readError'), 'error');
       this.statementImportFileName.set('');
     } finally {
       this.isReadingStatement.set(false);
@@ -2174,17 +2467,19 @@ export class DashboardComponent {
   }
 
   private donutSegmentPath(startAngle: number, endAngle: number): string {
-    const outerStart = this.polarPoint(100, 100, 84, startAngle);
-    const outerEnd = this.polarPoint(100, 100, 84, endAngle);
-    const innerEnd = this.polarPoint(100, 100, 49, endAngle);
-    const innerStart = this.polarPoint(100, 100, 49, startAngle);
+    const outerRadius = 90;
+    const innerRadius = 62;
+    const outerStart = this.polarPoint(100, 100, outerRadius, startAngle);
+    const outerEnd = this.polarPoint(100, 100, outerRadius, endAngle);
+    const innerEnd = this.polarPoint(100, 100, innerRadius, endAngle);
+    const innerStart = this.polarPoint(100, 100, innerRadius, startAngle);
     const largeArc = endAngle - startAngle > 180 ? 1 : 0;
 
     return [
       `M ${outerStart.x} ${outerStart.y}`,
-      `A 84 84 0 ${largeArc} 1 ${outerEnd.x} ${outerEnd.y}`,
+      `A ${outerRadius} ${outerRadius} 0 ${largeArc} 1 ${outerEnd.x} ${outerEnd.y}`,
       `L ${innerEnd.x} ${innerEnd.y}`,
-      `A 49 49 0 ${largeArc} 0 ${innerStart.x} ${innerStart.y}`,
+      `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${innerStart.x} ${innerStart.y}`,
       'Z',
     ].join(' ');
   }
@@ -2372,11 +2667,16 @@ export class DashboardComponent {
   }
 }
 
-function isMobileCollapsibleDashboardSection(
-  value: unknown,
-): value is (typeof MOBILE_COLLAPSIBLE_DASHBOARD_SECTIONS)[number] {
+function viewPathSegments(view: DashboardView): string[] {
+  const path = dashboardViewPath(view);
+
+  return path ? [path] : [];
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
   return (
-    typeof value === 'string' &&
-    (MOBILE_COLLAPSIBLE_DASHBOARD_SECTIONS as readonly string[]).includes(value)
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName))
   );
 }

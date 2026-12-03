@@ -1,0 +1,77 @@
+<ng-template #content>
+  <span class="cat-tile" [style.--cat]="color()">
+    <app-category-icon [category]="expense().category" />
+  </span>
+  <span class="tx-main">
+    <span class="tx-title">{{ expense().description }}</span>
+    <span class="tx-meta">
+      {{ categoryLabel() }} &middot; {{ paymentLabel() }}
+      @if (showDate()) {
+        &middot;
+        {{ occurredAt() | date: 'd MMM y' : undefined : language.locale() }}
+      }
+    </span>
+  </span>
+  <span class="tx-amount num" [class.is-income]="isIncome()">
+    {{ isIncome() ? '+' : '−' }}{{
+      expense().amountCents / 100
+        | currency: expense().currency : 'symbol' : '1.2-2' : language.locale()
+    }}
+  </span>
+</ng-template>
+
+<ng-template #photo>
+  @if (photoUrl(); as url) {
+    <a
+      class="tx-photo"
+      [href]="url"
+      target="_blank"
+      rel="noopener"
+      [attr.title]="language.t('expense.photoView')"
+      [attr.aria-label]="
+        language.t('expense.photoViewAria', { description: expense().description })
+      "
+    >
+      <img [src]="url" alt="">
+    </a>
+  }
+</ng-template>
+
+@if (interactive()) {
+  <button
+    class="tx-body"
+    type="button"
+    [attr.aria-label]="language.t('expense.editAria', { description: expense().description })"
+    (click)="edit.emit()"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+  </button>
+  <span class="tx-actions">
+    <ng-container [ngTemplateOutlet]="photo" />
+    <button
+      class="icon-btn icon-btn-sm tx-action"
+      type="button"
+      [attr.title]="language.t('expense.editAria', { description: expense().description })"
+      [attr.aria-label]="language.t('expense.editAria', { description: expense().description })"
+      (click)="edit.emit()"
+    >
+      <app-icon name="edit" />
+    </button>
+    <button
+      class="icon-btn icon-btn-sm icon-btn-danger tx-action"
+      type="button"
+      [attr.title]="language.t('expense.deleteAria', { description: expense().description })"
+      [attr.aria-label]="language.t('expense.deleteAria', { description: expense().description })"
+      (click)="remove.emit()"
+    >
+      <app-icon name="trash" />
+    </button>
+  </span>
+} @else {
+  <span class="tx-body">
+    <ng-container [ngTemplateOutlet]="content" />
+  </span>
+  <span class="tx-actions">
+    <ng-container [ngTemplateOutlet]="photo" />
+  </span>
+}

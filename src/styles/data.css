@@ -1,0 +1,380 @@
+/* Charts and other data displays shared by the dashboard views. */
+
+/* ---------- Bar chart ---------- */
+
+.chart {
+  --chart-height: 220px;
+  --chart-top: 2.25rem;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.chart-axis {
+  position: relative;
+  min-width: 2.5rem;
+  height: var(--chart-height);
+  margin-top: var(--chart-top);
+  color: var(--text-subtle);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.chart-axis > span {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+/* Reserves the width of the widest label because the labels are positioned absolutely. */
+.chart-axis > .chart-axis-sizer {
+  position: static;
+  display: block;
+  height: 0;
+  overflow: hidden;
+  transform: none;
+  visibility: hidden;
+}
+
+.chart-scroll {
+  min-width: 0;
+  padding-top: var(--chart-top);
+  padding-bottom: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  border-radius: var(--radius-sm);
+}
+
+.chart-plot {
+  position: relative;
+  display: grid;
+  min-width: 100%;
+  grid-template-columns: repeat(var(--chart-columns, 12), minmax(0, 1fr));
+  gap: clamp(2px, 0.6%, 10px);
+}
+
+.chart-plot::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--chart-height);
+  background: linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 0 / 100% 25%;
+  border-bottom: 1px solid var(--line-strong);
+  content: "";
+  pointer-events: none;
+}
+
+.chart-col {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-rows: var(--chart-height) auto;
+  gap: 0.45rem;
+  padding: 0;
+  color: var(--text-subtle);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 0.6875rem;
+  text-align: center;
+}
+
+.chart-col:focus-visible {
+  outline-offset: 1px;
+}
+
+.chart-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 7px 7px 0 0;
+  transition: background-color var(--duration-fast) ease;
+}
+
+.chart-col:hover > .chart-track,
+.chart-col:focus-visible > .chart-track {
+  background: var(--hover);
+}
+
+.chart-bar {
+  display: block;
+  width: min(100%, 34px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 72%, #fff), var(--primary));
+  border-radius: 6px 6px 2px 2px;
+  opacity: 0.9;
+  transition:
+    height var(--duration-slow) var(--ease-out),
+    opacity var(--duration-fast) ease;
+}
+
+.chart-col:hover .chart-bar,
+.chart-col:focus-visible .chart-bar {
+  opacity: 1;
+}
+
+.chart-col.is-today .chart-bar {
+  background: linear-gradient(180deg, var(--amber-light), var(--accent-strong));
+}
+
+.chart-col.is-today > .chart-x {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.chart-x {
+  display: block;
+  min-height: 1rem;
+  overflow: hidden;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+/* Signed chart: income grows up from the middle, overspending grows down. */
+.chart-signed .chart-plot::after {
+  position: absolute;
+  top: calc(var(--chart-height) / 2);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--text-subtle);
+  content: "";
+  pointer-events: none;
+}
+
+.chart-signed .chart-track {
+  display: block;
+  border-radius: 7px;
+}
+
+.chart-signed .chart-bar {
+  position: absolute;
+  right: 0;
+  bottom: 50%;
+  left: 0;
+  margin: 0 auto;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--positive) 70%, #fff), var(--positive));
+}
+
+.chart-signed .chart-bar.is-negative {
+  top: 50%;
+  bottom: auto;
+  background: linear-gradient(180deg, var(--negative), color-mix(in srgb, var(--negative) 70%, #000));
+  border-radius: 2px 2px 6px 6px;
+}
+
+/*
+ * Tooltip. It only exists while a bar is hovered or focused, so hidden tooltips never
+ * widen the scrollable area of the chart.
+ */
+.chart-col:hover::after,
+.chart-col:focus-visible::after {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 3;
+  padding: 0.4rem 0.55rem;
+  color: var(--inverse-text);
+  background: var(--inverse-surface);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  content: attr(data-tooltip);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: fade-in var(--duration-fast) ease-out;
+}
+
+.chart-col[data-tooltip-align="left"]:hover::after,
+.chart-col[data-tooltip-align="left"]:focus-visible::after {
+  left: 0;
+  transform: none;
+}
+
+.chart-col[data-tooltip-align="right"]:hover::after,
+.chart-col[data-tooltip-align="right"]:focus-visible::after {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .chart-col:hover::after,
+  .chart-col:focus-visible::after {
+    content: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .chart {
+    --chart-height: 190px;
+  }
+
+  .chart-plot.is-daily {
+    min-width: 660px;
+  }
+}
+
+/* ---------- Donut ---------- */
+
+.donut {
+  width: min(210px, 100%);
+  overflow: visible;
+}
+
+.donut-slice {
+  cursor: pointer;
+  outline: none;
+}
+
+.donut-slice > path {
+  stroke: var(--surface);
+  stroke-width: 2;
+  transition: opacity var(--duration-fast) ease;
+}
+
+.donut.has-active .donut-slice:not(.active) > path {
+  opacity: 0.35;
+}
+
+.donut-slice:focus-visible > path {
+  stroke: var(--text);
+}
+
+.donut-label,
+.donut-value,
+.donut-note {
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.donut-label,
+.donut-note {
+  fill: var(--text-muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.donut-value {
+  fill: var(--text);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+/* ---------- Category breakdown ---------- */
+
+.breakdown-list {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.breakdown-row {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2rem 0.75rem;
+  padding: 0.6rem;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  text-align: left;
+  transition: background-color var(--duration-fast) ease;
+}
+
+button.breakdown-row:hover {
+  background: var(--hover);
+}
+
+.breakdown-name {
+  display: grid;
+  min-width: 0;
+}
+
+.breakdown-name > strong {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breakdown-name > small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.breakdown-amount {
+  display: grid;
+  justify-items: end;
+}
+
+.breakdown-amount > strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.breakdown-amount > small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown-bar {
+  height: 6px;
+  grid-column: 2 / -1;
+  overflow: hidden;
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+.breakdown-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  background: var(--cat);
+  border-radius: inherit;
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+/* ---------- Ring gauge ---------- */
+
+.ring {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.ring-track,
+.ring-value {
+  fill: none;
+  stroke-width: 8;
+}
+
+.ring-track {
+  stroke: var(--surface-3);
+}
+
+.ring-value {
+  stroke: var(--primary);
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--duration-slow) var(--ease-out);
+}
+
+.ring.is-over > .ring-value {
+  stroke: var(--warning);
+}

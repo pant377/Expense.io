@@ -137,6 +137,20 @@ export function nextOccurrenceOnOrAfter(
   return occurrence;
 }
 
+/** Active schedules ordered by their next occurrence, soonest first. */
+export function upcomingRecurringSchedules(
+  schedules: readonly RecurringExpenseSchedule[],
+  limit = 3,
+): RecurringExpenseSchedule[] {
+  return schedules
+    .filter((schedule) => schedule.active)
+    .sort(
+      (left, right) =>
+        left.nextOccurrenceAt.toMillis() - right.nextOccurrenceAt.toMillis(),
+    )
+    .slice(0, Math.max(0, limit));
+}
+
 export function dateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

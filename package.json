@@ -19,6 +19,7 @@
     "test": "ng test --watch=false",
     "verify:production-build": "node scripts/verify-production-build.mjs",
     "firebase:emulators": "firebase emulators:start --project demo-expense-io",
+    "firebase:seed-emulators": "node scripts/seed-emulator-demo.mjs",
     "firebase:deploy:hosting": "npm run build && npm run verify:production-build && firebase deploy --only hosting",
     "firebase:deploy": "npm run build && npm run verify:production-build && firebase deploy"
   },

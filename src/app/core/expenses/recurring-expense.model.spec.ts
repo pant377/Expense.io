@@ -6,6 +6,7 @@ import {
   nextOccurrenceOnOrAfter,
   nextRecurringDate,
   normalizeRecurringExpenseSchedule,
+  upcomingRecurringSchedules,
 } from './recurring-expense.model';
 
 describe('recurring expense dates', () => {
@@ -84,5 +85,35 @@ describe('recurring expense dates', () => {
       expect(draft.transactionType).toBe('income');
     }
     expect(dateKey(nextOccurrenceAt.toDate())).toBe('2026-03-31');
+  });
+
+  it('lists only active schedules by their next occurrence', () => {
+    const schedule = (id: string, day: number, active = true) =>
+      normalizeRecurringExpenseSchedule(id, {
+        description: id,
+        amountCents: 1000,
+        category: 'Home',
+        transactionType: 'expense',
+        paymentMethod: 'card',
+        currency: 'EUR',
+        frequency: 'monthly',
+        startDate: Timestamp.fromDate(new Date(2026, 0, day, 12)),
+        nextOccurrenceAt: Timestamp.fromDate(new Date(2026, 6, day, 12)),
+        active,
+        createdAt: Timestamp.fromDate(new Date(2026, 0, day, 12)),
+        updatedAt: Timestamp.fromDate(new Date(2026, 0, day, 12)),
+      });
+    const schedules = [
+      schedule('late', 28),
+      schedule('paused', 1, false),
+      schedule('soon', 2),
+      schedule('middle', 12),
+    ];
+
+    expect(upcomingRecurringSchedules(schedules, 2).map(({ id }) => id)).toEqual([
+      'soon',
+      'middle',
+    ]);
+    expect(schedules.map(({ id }) => id)).toEqual(['late', 'paused', 'soon', 'middle']);
   });
 });

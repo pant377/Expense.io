@@ -1,0 +1,406 @@
+<header class="view-header">
+  <div>
+    <time class="eyebrow" [attr.datetime]="today | date: 'yyyy-MM-dd'">
+      {{ today | date: 'EEEE, d MMMM' : undefined : language.locale() }}
+    </time>
+    <h1 class="view-title">{{ t('dashboard.greeting') }}, {{ firstName() }}.</h1>
+  </div>
+  <div class="view-actions home-actions">
+    <button
+      class="btn btn-secondary"
+      type="button"
+      [attr.title]="t('import.supportedBanks')"
+      (click)="importPdf.emit()"
+    >
+      <app-icon name="file-import" />
+      <span>{{ t('import.pdf') }}</span>
+    </button>
+  </div>
+</header>
+
+<div
+  class="home-grid"
+  [class.has-limits]="data().limits.showOnDashboard"
+  [class.is-empty]="!data().expenses.length"
+>
+  <section class="hero" aria-labelledby="hero-label">
+    <div class="hero-top">
+      <div class="hero-balance">
+        <p id="hero-label" class="hero-label">
+          {{ t('home.netBalance', { period: data().overview.periodLabel }) }}
+        </p>
+        <p class="hero-amount num">
+          {{
+            data().monthBalanceCents / 100
+              | currency: currency() : 'symbol' : '1.2-2' : language.locale()
+          }}
+        </p>
+      </div>
+
+      <div class="hero-actions">
+        <button class="hero-btn" type="button" (click)="compose.emit('expense')">
+          <app-icon name="plus" />
+          <span>{{ t('expense.addExpense') }}</span>
+        </button>
+        <button
+          class="hero-btn hero-btn-ghost"
+          type="button"
+          (click)="compose.emit('income')"
+        >
+          <app-icon name="plus" />
+          <span>{{ t('expense.addIncome') }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <span class="hero-stat-icon is-income" aria-hidden="true">
+          <app-icon name="arrow-down-left" />
+        </span>
+        <span class="hero-stat-copy">
+          <small>{{ t('home.income') }}</small>
+          <strong class="num">
+            {{
+              data().monthIncomeCents / 100
+                | currency: currency() : 'symbol' : '1.2-2' : language.locale()
+            }}
+          </strong>
+        </span>
+      </div>
+      <div class="hero-stat">
+        <span class="hero-stat-icon is-spending" aria-hidden="true">
+          <app-icon name="arrow-up-right" />
+        </span>
+        <span class="hero-stat-copy">
+          <small>{{ t('home.spending') }}</small>
+          <strong class="num">
+            {{
+              data().monthExpenseCents / 100
+                | currency: currency() : 'symbol' : '1.2-2' : language.locale()
+            }}
+          </strong>
+        </span>
+      </div>
+    </div>
+
+    <div class="hero-meter">
+      <div class="hero-meter-track" aria-hidden="true">
+        <span
+          [class.is-over]="(spentPercent() ?? 0) > 100"
+          [style.width.%]="spentWidth()"
+        ></span>
+      </div>
+      <p>{{ spentLabel() }}</p>
+    </div>
+  </section>
+
+  @let estimated = data().estimatedBalanceCents;
+  <section class="card card-pad balance-card" aria-labelledby="balance-card-title">
+    <div class="balance-head">
+      <span class="icon-tile icon-tile-accent" aria-hidden="true">
+        <app-icon name="wallet" />
+      </span>
+      <div class="balance-copy">
+        <h2 id="balance-card-title" class="stat-label">{{ t('balance.estimated') }}</h2>
+        @if (estimated !== null) {
+          <p class="balance-value num" [class.text-negative]="estimated < 0">
+            {{
+              estimated / 100
+                | currency
+                  : data().balanceBaseline.currency
+                  : 'symbol'
+                  : '1.2-2'
+                  : language.locale()
+            }}
+          </p>
+        }
+      </div>
+    </div>
+
+    @if (estimated !== null) {
+      <p class="balance-note">
+        <span>{{ t('balance.afterDate', { date: baselineDate() }) }}</span>
+        <button class="link-btn" type="button" (click)="editBalance.emit()">
+          {{ t('home.balanceEdit') }}
+        </button>
+      </p>
+    } @else {
+      <button
+        class="btn btn-soft btn-sm balance-cta"
+        type="button"
+        (click)="editBalance.emit()"
+      >
+        <app-icon name="plus" />
+        <span>{{ t('balance.noBaseline') }}</span>
+      </button>
+    }
+
+    <dl class="totals">
+      <div>
+        <dt>
+          <span class="dot is-income" aria-hidden="true"></span>
+          {{ t('dashboard.totalIncomeEver') }}
+        </dt>
+        <dd class="num">
+          {{
+            data().totalIncomeCents / 100
+              | currency: currency() : 'symbol' : '1.2-2' : language.locale()
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>
+          <span class="dot is-spending" aria-hidden="true"></span>
+          {{ t('dashboard.totalSpendEver') }}
+        </dt>
+        <dd class="num">
+          {{
+            data().totalExpenseCents / 100
+              | currency: currency() : 'symbol' : '1.2-2' : language.locale()
+          }}
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  @if (data().limits.showOnDashboard) {
+    <section class="card card-pad limits-card" aria-labelledby="limits-card-title">
+      <header class="card-header">
+        <h2 id="limits-card-title" class="card-title">{{ t('home.limitsTitle') }}</h2>
+        <button class="link-btn" type="button" (click)="editLimits.emit()">
+          {{ t('limits.edit') }}
+        </button>
+      </header>
+
+      <div class="limit-gauges" aria-live="polite">
+        @for (gauge of gauges(); track gauge.key) {
+          <article class="limit-gauge" [class.is-over]="gauge.status?.isExceeded">
+            @if (gauge.status; as status) {
+              <div class="limit-ring">
+                <svg
+                  class="ring"
+                  [class.is-over]="status.isExceeded"
+                  viewBox="0 0 88 88"
+                  aria-hidden="true"
+                >
+                  <circle class="ring-track" cx="44" cy="44" r="38"></circle>
+                  <circle
+                    class="ring-value"
+                    cx="44"
+                    cy="44"
+                    r="38"
+                    pathLength="100"
+                    [attr.stroke-dasharray]="ringPercent(status) + ' 100'"
+                  ></circle>
+                </svg>
+                <span class="limit-ring-value num">{{ status.usedPercent }}%</span>
+              </div>
+              <div class="limit-copy">
+                <p class="stat-label">{{ t(gauge.label) }}</p>
+                <p class="limit-spent num">{{ money(status.spentCents) }}</p>
+                <p class="limit-of">
+                  {{ t('home.limitOf', { amount: money(status.limitCents) }) }}
+                </p>
+                <p class="limit-status">
+                  @if (status.isExceeded) {
+                    <app-icon name="alert" />
+                    <span>
+                      {{ t('home.limitOver', { amount: money(status.exceededByCents) }) }}
+                    </span>
+                  } @else {
+                    <span>
+                      {{ t('home.limitLeft', { amount: money(status.remainingCents) }) }}
+                    </span>
+                  }
+                </p>
+              </div>
+            } @else {
+              <div class="limit-ring">
+                <svg class="ring" viewBox="0 0 88 88" aria-hidden="true">
+                  <circle class="ring-track" cx="44" cy="44" r="38"></circle>
+                </svg>
+                <span class="limit-ring-value num">&ndash;</span>
+              </div>
+              <div class="limit-copy">
+                <p class="stat-label">{{ t(gauge.label) }}</p>
+                <p class="limit-of">{{ t('home.limitNotSet') }}</p>
+              </div>
+            }
+          </article>
+        }
+      </div>
+    </section>
+  }
+
+  @if (data().expenses.length) {
+    <section class="card card-pad month-card" aria-labelledby="month-card-title">
+      <header class="card-header">
+        <div>
+          <h2 id="month-card-title" class="card-title">
+            {{ t('home.spendingThisMonth') }}
+          </h2>
+          <p class="card-subtitle">{{ data().overview.periodLabel }}</p>
+        </div>
+        <button class="link-btn" type="button" (click)="navigate.emit('analytics')">
+          <span>{{ t('home.fullAnalytics') }}</span>
+          <app-icon name="arrow-right" />
+        </button>
+      </header>
+
+      <div class="month-body">
+        <div class="month-chart">
+          <div class="month-summary">
+            <p class="month-total num">{{ money(data().overview.totalCents) }}</p>
+            @let change = data().overview.changePercent;
+            @if (change === null) {
+              <span class="badge">{{ t('home.noComparison') }}</span>
+            } @else {
+              <span
+                class="badge"
+                [class.badge-positive]="change < 0"
+                [class.badge-warning]="change > 0"
+              >
+                @if (change !== 0) {
+                  <app-icon [name]="change > 0 ? 'trend-up' : 'trend-down'" />
+                }
+                {{ change > 0 ? '+' : '' }}{{ change }}% {{ t('home.vsLastMonth') }}
+              </span>
+            }
+          </div>
+
+          <div
+            class="mini-chart"
+            role="img"
+            [attr.aria-label]="
+              t('home.dailyChartAria', { period: data().overview.periodLabel })
+            "
+          >
+            @for (point of data().overview.points; track $index) {
+              <span
+                class="mini-col"
+                [class.is-today]="$index === todayIndex"
+                [class.is-future]="$index > todayIndex"
+                [attr.title]="point.label + ' · ' + money(point.amountCents)"
+              >
+                <span [style.height.%]="barPercent(point.amountCents)"></span>
+              </span>
+            }
+          </div>
+          <div class="mini-axis" aria-hidden="true">
+            <span>1</span>
+            <span>{{ data().overview.points.length }}</span>
+          </div>
+        </div>
+
+        <div class="month-categories">
+          <h3 class="section-label">{{ t('home.topCategories') }}</h3>
+          @if (topCategories().length) {
+            <div class="breakdown-list">
+              @for (item of topCategories(); track item.category) {
+                <div class="breakdown-row" [style.--cat]="categoryColor(item.category)">
+                  <span class="cat-tile cat-tile-sm" aria-hidden="true">
+                    <app-category-icon [category]="item.category" />
+                  </span>
+                  <span class="breakdown-name">
+                    <strong>{{ categoryLabel(item.category) }}</strong>
+                  </span>
+                  <span class="breakdown-amount">
+                    <strong class="num">{{ money(item.amountCents) }}</strong>
+                  </span>
+                  <span class="breakdown-bar" aria-hidden="true">
+                    <span [style.width.%]="item.percentage"></span>
+                  </span>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="quiet-note">{{ t('home.noSpendingYet') }}</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="card recent-card" aria-labelledby="recent-card-title">
+      <header class="card-header">
+        <h2 id="recent-card-title" class="card-title">{{ t('expense.recent') }}</h2>
+        <button class="link-btn" type="button" (click)="navigate.emit('activity')">
+          <span>{{ t('home.seeAll') }}</span>
+          <app-icon name="arrow-right" />
+        </button>
+      </header>
+      <div class="recent-list">
+        @for (expense of data().recentExpenses; track expense.id) {
+          <app-transaction-row
+            [expense]="expense"
+            interactive
+            showDate
+            (edit)="edit.emit(expense)"
+            (remove)="remove.emit(expense)"
+          />
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="card empty-state welcome-card">
+      <span class="icon-tile icon-tile-lg" aria-hidden="true">
+        <app-icon name="wallet" />
+      </span>
+      <h3>{{ t('home.welcomeTitle') }}</h3>
+      <p>{{ t('home.welcomeDescription') }}</p>
+      <div class="empty-actions">
+        <button class="btn btn-primary" type="button" (click)="compose.emit('expense')">
+          <app-icon name="plus" />
+          <span>{{ t('nav.newTransaction') }}</span>
+        </button>
+        <button class="btn btn-secondary" type="button" (click)="importPdf.emit()">
+          <app-icon name="file-import" />
+          <span>{{ t('import.pdf') }}</span>
+        </button>
+      </div>
+      <small class="empty-hint">{{ t('import.supportedBanks') }}</small>
+    </section>
+  }
+
+  <section class="card card-pad upcoming-card" aria-labelledby="upcoming-card-title">
+    <header class="card-header">
+      <h2 id="upcoming-card-title" class="card-title">{{ t('home.upcoming') }}</h2>
+      <button class="link-btn" type="button" (click)="manageRecurring.emit()">
+        {{ t('home.manage') }}
+      </button>
+    </header>
+
+    @if (data().upcomingSchedules.length) {
+      <ul class="upcoming-list">
+        @for (schedule of data().upcomingSchedules; track schedule.id) {
+          <li [style.--cat]="categoryColor(schedule.category)">
+            <span class="cat-tile cat-tile-sm" aria-hidden="true">
+              <app-category-icon [category]="schedule.category" />
+            </span>
+            <span class="upcoming-copy">
+              <strong>{{ schedule.description }}</strong>
+              <small>
+                {{ dueLabel(schedule) }} &middot;
+                {{
+                  schedule.nextOccurrenceAt.toDate()
+                    | date: 'd MMM' : undefined : language.locale()
+                }}
+              </small>
+            </span>
+            <span
+              class="upcoming-amount num"
+              [class.text-positive]="schedule.transactionType === 'income'"
+            >
+              {{ schedule.transactionType === 'income' ? '+' : '−' }}{{
+                schedule.amountCents / 100
+                  | currency: schedule.currency : 'symbol' : '1.2-2' : language.locale()
+              }}
+            </span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="quiet-note">{{ t('home.upcomingEmpty') }}</p>
+    }
+  </section>
+</div>

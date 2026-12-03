@@ -15,12 +15,14 @@ import { LanguageToggleComponent } from '../../core/i18n/language-toggle.compone
 import { TranslationKey } from '../../core/i18n/translations';
 import { DismissibleMessageComponent } from '../../core/messages/dismissible-message.component';
 import { ThemeService } from '../../core/theme/theme.service';
+import { IconComponent } from '../../core/ui/icon.component';
 
 @Component({
   selector: 'app-auth',
   imports: [
     ReactiveFormsModule,
     DismissibleMessageComponent,
+    IconComponent,
     LanguageToggleComponent,
     RouterLink,
   ],
@@ -36,6 +38,9 @@ export class AuthComponent {
   readonly language = inject(LanguageService);
   readonly theme = inject(ThemeService);
 
+  /** Bar heights (percent) of the decorative dashboard preview. */
+  readonly previewBars = [34, 52, 28, 64, 46, 82, 58, 40, 70, 96, 62, 48];
+  readonly passwordVisible = signal(false);
   readonly isRegistering = signal(false);
   readonly isSubmitting = signal(false);
   readonly isResettingPassword = signal(false);

@@ -1,0 +1,483 @@
+/* Cards, section headers, feedback messages, empty and loading states. */
+
+/* ---------- Cards ---------- */
+
+.card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-pad {
+  padding: 1.25rem;
+}
+
+.card-header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.card-header > :first-child {
+  min-width: 0;
+}
+
+.card-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.card-subtitle {
+  margin-top: 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Page header ---------- */
+
+.view-header {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.view-header > :first-child {
+  min-width: 0;
+}
+
+.view-title {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.view-subtitle {
+  margin-top: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.view-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ---------- Badges ---------- */
+
+.badge {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.55rem;
+  color: var(--text-muted);
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.badge app-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.badge-positive {
+  color: var(--positive);
+  background: var(--positive-soft);
+}
+
+.badge-negative {
+  color: var(--negative);
+  background: var(--negative-soft);
+}
+
+.badge-warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.badge-primary {
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
+.count-dot {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 0.3rem;
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- Avatar and category tiles ---------- */
+
+.avatar {
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  color: var(--amber-ink);
+  background: linear-gradient(135deg, var(--amber-light), var(--brand-amber));
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: 1.15rem;
+}
+
+.cat-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  color: color-mix(in srgb, var(--cat) 74%, var(--cat-shade));
+  background: color-mix(in srgb, var(--cat) var(--cat-tint-strength), var(--surface));
+  border-radius: 13px;
+  font-size: 1.15rem;
+}
+
+.cat-tile-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+.icon-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  border-radius: 13px;
+}
+
+.icon-tile-positive {
+  color: var(--positive);
+  background: var(--positive-soft);
+}
+
+.icon-tile-negative {
+  color: var(--negative);
+  background: var(--negative-soft);
+}
+
+.icon-tile-accent {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.icon-tile-warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.icon-tile-lg {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+}
+
+.icon-tile-lg app-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+/* ---------- Inline messages ---------- */
+
+.error-message,
+.success-message,
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.error-message {
+  color: var(--negative);
+  background: var(--negative-soft);
+  border-color: color-mix(in srgb, var(--negative) 22%, transparent);
+}
+
+.success-message {
+  color: var(--positive);
+  background: var(--positive-soft);
+  border-color: color-mix(in srgb, var(--positive) 22%, transparent);
+}
+
+.notice {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-strong) 26%, transparent);
+}
+
+.message-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.message-dismiss {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: currentColor;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 1.2rem;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+.message-dismiss:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  opacity: 1;
+}
+
+/* ---------- Toasts ---------- */
+
+.toast-region {
+  position: fixed;
+  right: 0;
+  bottom: calc(1.25rem + var(--safe-bottom));
+  left: 0;
+  z-index: 300;
+  display: grid;
+  justify-items: center;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  max-width: min(460px, 100%);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.75rem 0.7rem 0.9rem;
+  color: var(--inverse-text);
+  background: var(--inverse-surface);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: auto;
+  animation: pop-in var(--duration) var(--ease-out);
+}
+
+.toast > app-icon {
+  color: var(--inverse-positive);
+}
+
+.toast.toast-error > app-icon {
+  color: var(--inverse-negative);
+}
+
+.toast-close {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  color: rgba(241, 251, 249, 0.7);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.toast-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.toast-close app-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------- Empty states ---------- */
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1.25rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.empty-state > h3 {
+  margin-top: 0.5rem;
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.empty-state > p {
+  max-width: 340px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.empty-state > .btn,
+.empty-state > .empty-actions {
+  margin-top: 0.75rem;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.empty-hint {
+  max-width: 360px;
+  margin-top: 0.5rem;
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* ---------- Skeleton ---------- */
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-3) 25%,
+    color-mix(in srgb, var(--surface-3) 55%, var(--surface)) 50%,
+    var(--surface-3) 75%
+  );
+  background-size: 200% 100%;
+  border-radius: var(--radius-lg);
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* ---------- Progress ---------- */
+
+.progress {
+  height: 8px;
+  overflow: hidden;
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 70%, #fff), var(--primary));
+  border-radius: inherit;
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+.progress.is-over > span {
+  background: linear-gradient(90deg, var(--accent), var(--warning));
+}
+
+/* ---------- Stat tiles ---------- */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.stat {
+  display: grid;
+  min-width: 0;
+  align-content: space-between;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+
+.stat-label {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.stat-value {
+  overflow: hidden;
+  font-size: clamp(1.2rem, 1rem + 0.9vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-foot {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.stat-foot.is-good {
+  color: var(--positive);
+  font-weight: 600;
+}
+
+.stat-foot.is-bad {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* Screens that show the bottom tab bar keep toasts above it. */
+@media (max-width: 1023px) {
+  .toast-region {
+    bottom: calc(var(--tabbar-height) + var(--safe-bottom) + 1.25rem);
+  }
+}
+
+@media (max-width: 760px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card-pad {
+    padding: 1rem;
+  }
+}

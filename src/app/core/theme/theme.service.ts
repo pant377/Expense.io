@@ -4,6 +4,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 export type AppTheme = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'expense-io-theme';
+const THEME_COLORS: Record<AppTheme, string> = {
+  light: '#f3f6f5',
+  dark: '#081314',
+};
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -34,6 +38,10 @@ export class ThemeService {
   private applyTheme(theme: AppTheme): void {
     this.document.documentElement.dataset['theme'] = theme;
     this.document.documentElement.style.colorScheme = theme;
+    // Keeps the browser and Android system bars in step with the page background.
+    this.document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', THEME_COLORS[theme]);
   }
 
   private initialTheme(): AppTheme {

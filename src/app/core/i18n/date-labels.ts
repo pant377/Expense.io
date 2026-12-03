@@ -43,6 +43,21 @@ const GREEK_SHORT_MONTHS = [
   'Δεκ',
 ];
 
+/** Formats a `yyyy-mm-dd` key as a short numeric date, or returns it unchanged if invalid. */
+export function formatDateKey(dateKey: string, locale: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+
+  if (!year || !month || !day) {
+    return dateKey;
+  }
+
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, day, 12));
+}
+
 export function formatMonthName(
   locale: string,
   month: number,
