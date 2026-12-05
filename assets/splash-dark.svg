@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 2732 2732">
+  <!-- Splash screen, dark mode: the mark of src/favicon.svg, 560px wide, on the app's dark navy. -->
+  <rect width="2732" height="2732" fill="#051832"/>
+  <g transform="translate(1086 1086) scale(8.75)">
+    <defs>
+      <linearGradient id="tile" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fbd38d"/>
+        <stop offset=".5" stop-color="#f6b44b"/>
+        <stop offset="1" stop-color="#ea991f"/>
+      </linearGradient>
+      <linearGradient id="shine" x1="0" y1="0" x2="0" y2="38" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="ink" x1="0" y1="12" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#0c6f66"/>
+        <stop offset="1" stop-color="#05403c"/>
+      </linearGradient>
+      <linearGradient id="dot" x1="40" y1="44" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#16a394"/>
+        <stop offset="1" stop-color="#0b7a70"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#tile)" d="M24 0H40C58 0 64 6 64 24V40C64 58 58 64 40 64H24C6 64 0 58 0 40V24C0 6 6 0 24 0Z"/>
+    <path fill="url(#shine)" d="M24 0H40C58 0 64 6 64 24V40C64 58 58 64 40 64H24C6 64 0 58 0 40V24C0 6 6 0 24 0Z"/>
+    <g fill="#8a4b00" fill-opacity=".18" transform="translate(0 1.2)">
+      <path d="M24 12H44a4 4 0 0 1 0 8H27a3 3 0 0 0-3 3V26a2 2 0 0 0 2 2H36a4 4 0 0 1 0 8H26a2 2 0 0 0-2 2V41a3 3 0 0 0 3 3H32a4 4 0 0 1 0 8H24A8 8 0 0 1 16 44V20A8 8 0 0 1 24 12Z"/>
+      <circle cx="44" cy="48" r="4"/>
+    </g>
+    <path fill="url(#ink)" d="M24 12H44a4 4 0 0 1 0 8H27a3 3 0 0 0-3 3V26a2 2 0 0 0 2 2H36a4 4 0 0 1 0 8H26a2 2 0 0 0-2 2V41a3 3 0 0 0 3 3H32a4 4 0 0 1 0 8H24A8 8 0 0 1 16 44V20A8 8 0 0 1 24 12Z"/>
+    <circle cx="44" cy="48" r="4" fill="url(#dot)"/>
+  </g>
+</svg>

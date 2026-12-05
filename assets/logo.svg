@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64">
+  <!-- Adaptive-icon foreground: the E and dot of src/favicon.svg at 90%, without the tile. -->
+  <defs>
+    <linearGradient id="ink" x1="0" y1="12" x2="0" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c6f66"/>
+      <stop offset="1" stop-color="#05403c"/>
+    </linearGradient>
+    <linearGradient id="dot" x1="40" y1="44" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16a394"/>
+      <stop offset="1" stop-color="#0b7a70"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(3.2 3.2) scale(.9)">
+    <g fill="#8a4b00" fill-opacity=".18" transform="translate(0 1.2)">
+      <path d="M24 12H44a4 4 0 0 1 0 8H27a3 3 0 0 0-3 3V26a2 2 0 0 0 2 2H36a4 4 0 0 1 0 8H26a2 2 0 0 0-2 2V41a3 3 0 0 0 3 3H32a4 4 0 0 1 0 8H24A8 8 0 0 1 16 44V20A8 8 0 0 1 24 12Z"/>
+      <circle cx="44" cy="48" r="4"/>
+    </g>
+    <path fill="url(#ink)" d="M24 12H44a4 4 0 0 1 0 8H27a3 3 0 0 0-3 3V26a2 2 0 0 0 2 2H36a4 4 0 0 1 0 8H26a2 2 0 0 0-2 2V41a3 3 0 0 0 3 3H32a4 4 0 0 1 0 8H24A8 8 0 0 1 16 44V20A8 8 0 0 1 24 12Z"/>
+    <circle cx="44" cy="48" r="4" fill="url(#dot)"/>
+  </g>
+</svg>

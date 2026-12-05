@@ -134,6 +134,15 @@ helper under `core` and cover them with a nearby spec. Prefer a small presentati
   old file. `favicon.ico`, `favicon.png`, and `apple-touch-icon.png` are rasterized from it, so
   regenerate them when the mark changes and bump the `?v=` query of the icon links in
   `src/index.html`.
+- The Android launcher icon and splash screens are drawn from the same shapes, kept as SVG
+  sources in `assets/`: `logo.svg` (adaptive-icon foreground: the E and dot at 90%),
+  `icon-background.svg` (the tile gradient), `icon-only.svg` (legacy icon), and `splash.svg` /
+  `splash-dark.svg`. When the mark changes, copy the new shapes into them and run
+  `npm run android:assets`, which regenerates `android/app/src/main/res/mipmap-*` and
+  `drawable*/splash.png`. Two quirks of `@capacitor/assets` 3.0.5 shape these files: only the
+  source named `logo` is rendered at the full adaptive-icon size (an `icon-foreground` source
+  comes out at the 36-192px legacy sizes), and both icon layers get a 16.7% inset, so each
+  image maps onto the visible icon and the launcher mask is its inscribed circle.
 
 ### Configuration and backend contract
 
