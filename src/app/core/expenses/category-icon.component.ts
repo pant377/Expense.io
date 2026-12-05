@@ -44,6 +44,10 @@ import { ExpenseCategory } from './expense.model';
           <path d="M4 19V9M10 19V5M16 19v-7M22 19V3"></path>
           <path d="m3 8 6-5 6 5 7-6"></path>
         }
+        @case ('Savings') {
+          <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2Z"></path>
+          <path d="M2 9v1a2 2 0 0 0 2 2h1M16 11h.01"></path>
+        }
         @case ('Gift') {
           <rect x="3" y="9" width="18" height="12" rx="1"></rect>
           <path d="M12 9v12M3 13h18M7.5 9C5 9 4 7.8 4 6.4 4 5.1 5 4 6.4 4 8.3 4 10 6.2 12 9M16.5 9C19 9 20 7.8 20 6.4 20 5.1 19 4 17.6 4 15.7 4 14 6.2 12 9"></path>

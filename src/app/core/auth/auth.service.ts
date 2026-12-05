@@ -19,25 +19,75 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { Observable, shareReplay } from 'rxjs';
+import {
+  BehaviorSubject,
+  Observable,
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  shareReplay,
+} from 'rxjs';
 
 import { firebaseAuth, firestore } from '../firebase/firebase.client';
+import { LOCAL_USER_ID } from '../local/local-user';
+
+/**
+ * Who is using the app: a signed-in Firebase account, or a guest whose data stays in this
+ * browser. A guest has the fixed local user id, which the data services recognize.
+ */
+export interface AppUser {
+  readonly uid: string;
+  readonly displayName: string | null;
+  readonly email: string | null;
+  readonly isGuest: boolean;
+}
+
+const GUEST_USER: AppUser = {
+  uid: LOCAL_USER_ID,
+  displayName: null,
+  email: null,
+  isGuest: true,
+};
+const GUEST_SESSION_STORAGE_KEY = 'expense-io-guest-session';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly zone = inject(NgZone);
 
-  readonly user$: Observable<User | null> = new Observable<User | null>((subscriber) =>
+  private readonly guestSession$ = new BehaviorSubject<boolean>(readGuestSession());
+  private readonly accountUsers = new WeakMap<User, AppUser>();
+
+  private readonly firebaseUser$ = new Observable<User | null>((subscriber) =>
     onAuthStateChanged(
       firebaseAuth,
       (user) => this.zone.run(() => subscriber.next(user)),
       (error) => this.zone.run(() => subscriber.error(error)),
       () => this.zone.run(() => subscriber.complete()),
     ),
-  ).pipe(shareReplay({ bufferSize: 1, refCount: false }));
+  );
 
-  get currentUser(): User | null {
-    return firebaseAuth.currentUser;
+  /** The signed-in account, or the guest while the app is used without one. */
+  readonly user$: Observable<AppUser | null> = combineLatest([
+    this.firebaseUser$,
+    this.guestSession$,
+  ]).pipe(
+    map(([user, guestSession]) => this.resolveUser(user, guestSession)),
+    distinctUntilChanged(),
+    shareReplay({ bufferSize: 1, refCount: false }),
+  );
+
+  get currentUser(): AppUser | null {
+    return this.resolveUser(firebaseAuth.currentUser, this.guestSession$.getValue());
+  }
+
+  /** Starts using the app without an account. Its data is kept in this browser only. */
+  startGuestSession(): void {
+    this.setGuestSession(true);
+  }
+
+  /** Leaves guest mode. Whatever was saved in this browser stays there. */
+  endGuestSession(): void {
+    this.setGuestSession(false);
   }
 
   async register(displayName: string, email: string, password: string): Promise<void> {
@@ -51,10 +101,12 @@ export class AuthService {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    this.endGuestSession();
   }
 
   async login(email: string, password: string): Promise<void> {
     await signInWithEmailAndPassword(firebaseAuth, email, password);
+    this.endGuestSession();
   }
 
   async requestPasswordReset(email: string): Promise<void> {
@@ -70,11 +122,18 @@ export class AuthService {
       : await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
 
     await credential.user.getIdToken();
+    this.endGuestSession();
 
     void this.syncGoogleProfile(credential.user);
   }
 
   async logout(): Promise<void> {
+    this.endGuestSession();
+
+    if (!firebaseAuth.currentUser) {
+      return;
+    }
+
     if (this.usesNativeGoogleSignIn()) {
       try {
         await FirebaseAuthentication.signOut();
@@ -144,6 +203,47 @@ export class AuthService {
     await deleteUser(user);
   }
 
+  private resolveUser(user: User | null, guestSession: boolean): AppUser | null {
+    if (!user) {
+      return guestSession ? GUEST_USER : null;
+    }
+
+    let accountUser = this.accountUsers.get(user);
+
+    if (!accountUser) {
+      // Reads through to the Firebase user, whose name is filled in after registration.
+      accountUser = {
+        uid: user.uid,
+        get displayName() {
+          return user.displayName;
+        },
+        get email() {
+          return user.email;
+        },
+        isGuest: false,
+      };
+      this.accountUsers.set(user, accountUser);
+    }
+
+    return accountUser;
+  }
+
+  private setGuestSession(active: boolean): void {
+    try {
+      if (active) {
+        window.localStorage.setItem(GUEST_SESSION_STORAGE_KEY, '1');
+      } else {
+        window.localStorage.removeItem(GUEST_SESSION_STORAGE_KEY);
+      }
+    } catch {
+      // Without storage the choice lasts until the page is reloaded.
+    }
+
+    if (this.guestSession$.getValue() !== active) {
+      this.guestSession$.next(active);
+    }
+  }
+
   private async syncGoogleProfile(user: User): Promise<void> {
     try {
       const profileReference = doc(firestore, `users/${user.uid}`);
@@ -180,5 +280,13 @@ export class AuthService {
       idToken,
       result.credential?.accessToken,
     );
+  }
+}
+
+function readGuestSession(): boolean {
+  try {
+    return window.localStorage.getItem(GUEST_SESSION_STORAGE_KEY) === '1';
+  } catch {
+    return false;
   }
 }

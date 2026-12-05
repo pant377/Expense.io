@@ -108,6 +108,9 @@ service cloud.firestore {
           'alertThresholds',
           'alertState',
           'baseCurrency',
+          'rolloverEnabled',
+          'rolloverStartMonth',
+          'rolloverCarryCents',
           'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
@@ -145,6 +148,81 @@ service cloud.firestore {
           || request.resource.data.alertState is map
         )
         && request.resource.data.baseCurrency in ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD']
+        // Rollover is optional, so limits saved before it existed stay valid.
+        && (
+          !request.resource.data.keys().hasAny(['rolloverEnabled'])
+          || request.resource.data.rolloverEnabled is bool
+        )
+        && (
+          !request.resource.data.keys().hasAny(['rolloverStartMonth'])
+          || request.resource.data.rolloverStartMonth == null
+          || (
+            request.resource.data.rolloverStartMonth is string
+            && request.resource.data.rolloverStartMonth.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+          )
+        )
+        && (
+          !request.resource.data.keys().hasAny(['rolloverCarryCents'])
+          || (
+            request.resource.data.rolloverCarryCents is int
+            && request.resource.data.rolloverCarryCents >= -100000000000
+            && request.resource.data.rolloverCarryCents <= 100000000000
+          )
+        )
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    function validPiggyBank() {
+      return request.resource.data.keys().hasOnly([
+          'name',
+          'targetCents',
+          'savedCents',
+          'currency',
+          'movements',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name',
+          'targetCents',
+          'savedCents',
+          'currency',
+          'movements',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && (
+          request.resource.data.targetCents == null
+          || (
+            request.resource.data.targetCents is int
+            && request.resource.data.targetCents > 0
+            && request.resource.data.targetCents <= 100000000000
+          )
+        )
+        && request.resource.data.savedCents is int
+        && request.resource.data.savedCents >= 0
+        && request.resource.data.savedCents <= 100000000000
+        && request.resource.data.currency in ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD']
+        && request.resource.data.movements is list
+        && request.resource.data.movements.size() <= 50
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    function validTransactionTemplates() {
+      return request.resource.data.keys().hasOnly([
+          'templates',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'templates',
+          'updatedAt'
+        ])
+        && request.resource.data.templates is list
+        && request.resource.data.templates.size() <= 30
         && request.resource.data.updatedAt is timestamp;
     }
 
@@ -298,6 +376,14 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt;
       }
 
+      match /piggy-banks/{bankId} {
+        allow read, delete: if signedInAs(userId);
+        allow create: if signedInAs(userId) && validPiggyBank();
+        allow update: if signedInAs(userId)
+          && validPiggyBank()
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
       match /settings/spending-limits {
         allow read: if signedInAs(userId);
         allow create, update: if signedInAs(userId) && validSpendingLimits();
@@ -324,6 +410,12 @@ service cloud.firestore {
 
       match /settings/exchange-rates {
         allow read, write: if signedInAs(userId);
+      }
+
+      match /settings/transaction-templates {
+        allow read: if signedInAs(userId);
+        allow create, update: if signedInAs(userId) && validTransactionTemplates();
+        allow delete: if signedInAs(userId);
       }
     }
 

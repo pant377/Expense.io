@@ -6,6 +6,7 @@ export type IconName =
   | 'arrow-right'
   | 'arrow-up-right'
   | 'bank'
+  | 'bookmark'
   | 'calendar'
   | 'camera'
   | 'card'
@@ -26,8 +27,10 @@ export type IconName =
   | 'home'
   | 'info'
   | 'logout'
+  | 'minus'
   | 'moon'
   | 'pause'
+  | 'piggy-bank'
   | 'play'
   | 'plus'
   | 'repeat'
@@ -40,6 +43,7 @@ export type IconName =
   | 'trash'
   | 'trend-down'
   | 'trend-up'
+  | 'upload'
   | 'user'
   | 'wallet'
   | 'zap';
@@ -68,6 +72,9 @@ export type IconName =
         @case ('bank') {
           <path d="M3 21h18M6 17v-6M10 17v-6M14 17v-6M18 17v-6"></path>
           <path d="m12 3 9 5H3Z"></path>
+        }
+        @case ('bookmark') {
+          <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"></path>
         }
         @case ('calendar') {
           <rect x="3" y="4" width="18" height="17" rx="2.5"></rect>
@@ -149,12 +156,19 @@ export type IconName =
           <path d="m10 17 5-5-5-5"></path>
           <path d="M15 12H3"></path>
         }
+        @case ('minus') {
+          <path d="M5 12h14"></path>
+        }
         @case ('moon') {
           <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
         }
         @case ('pause') {
           <rect x="6" y="5" width="4" height="14" rx="1"></rect>
           <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+        }
+        @case ('piggy-bank') {
+          <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2Z"></path>
+          <path d="M2 9v1a2 2 0 0 0 2 2h1M16 11h.01"></path>
         }
         @case ('play') {
           <path d="m7 4 12 8-12 8Z"></path>
@@ -207,6 +221,11 @@ export type IconName =
         @case ('trend-up') {
           <path d="m3 17 6-6 4 4 8-8"></path>
           <path d="M15 7h6v6"></path>
+        }
+        @case ('upload') {
+          <path d="M12 15V3"></path>
+          <path d="m7 8 5-5 5 5"></path>
+          <path d="M5 21h14"></path>
         }
         @case ('user') {
           <path d="M20 21a8 8 0 0 0-16 0"></path>

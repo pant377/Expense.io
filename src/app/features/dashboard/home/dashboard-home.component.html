@@ -202,6 +202,9 @@
                 <p class="limit-of">
                   {{ t('home.limitOf', { amount: money(status.limitCents) }) }}
                 </p>
+                @if (carryNote(status); as note) {
+                  <p class="limit-carry">{{ note }}</p>
+                }
                 <p class="limit-status">
                   @if (status.isExceeded) {
                     <app-icon name="alert" />
@@ -401,6 +404,92 @@
       </ul>
     } @else {
       <p class="quiet-note">{{ t('home.upcomingEmpty') }}</p>
+    }
+  </section>
+
+  <section class="card card-pad piggy-card" aria-labelledby="piggy-card-title">
+    <header class="card-header">
+      <h2 id="piggy-card-title" class="card-title">{{ t('piggy.title') }}</h2>
+      @if (data().piggyBanks.length) {
+        <button class="link-btn" type="button" (click)="managePiggyBanks.emit()">
+          {{ t('home.manage') }}
+        </button>
+      }
+    </header>
+
+    @if (data().piggyBanks.length) {
+      <div class="piggy-total">
+        <span class="icon-tile icon-tile-accent" aria-hidden="true">
+          <app-icon name="piggy-bank" />
+        </span>
+        <div class="piggy-total-copy">
+          <p class="stat-label">{{ t('piggy.totalSaved') }}</p>
+          <p class="piggy-total-value num">{{ money(data().piggySavedCents) }}</p>
+        </div>
+      </div>
+
+      <ul class="piggy-list">
+        @for (item of piggyBankPreview(); track item.bank.id) {
+          <li>
+            <span class="piggy-copy">
+              <strong>{{ item.bank.name }}</strong>
+              <small class="num">
+                @if (item.bank.targetCents !== null) {
+                  {{
+                    t('piggy.savedOf', {
+                      saved: piggyMoney(item.bank.savedCents, item.bank),
+                      target: piggyMoney(item.bank.targetCents, item.bank),
+                    })
+                  }}
+                } @else {
+                  {{ piggyMoney(item.bank.savedCents, item.bank) }}
+                }
+              </small>
+            </span>
+            <button
+              class="icon-btn icon-btn-sm icon-btn-outline"
+              type="button"
+              [attr.aria-label]="t('piggy.depositTitle', { name: item.bank.name })"
+              [attr.title]="t('piggy.deposit')"
+              (click)="depositToPiggyBank.emit(item.bank)"
+            >
+              <app-icon name="plus" />
+            </button>
+            @if (item.percent !== null) {
+              <div
+                class="progress"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="item.percent"
+                [attr.aria-label]="item.bank.name"
+              >
+                <span [style.width.%]="item.percent"></span>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (hiddenPiggyBanks(); as hidden) {
+        <button
+          class="link-btn piggy-more"
+          type="button"
+          (click)="managePiggyBanks.emit()"
+        >
+          {{ t('piggy.more', { count: hidden }) }}
+        </button>
+      }
+    } @else {
+      <p class="quiet-note">{{ t('piggy.homeEmpty') }}</p>
+      <button
+        class="btn btn-soft btn-sm piggy-cta"
+        type="button"
+        (click)="newPiggyBank.emit()"
+      >
+        <app-icon name="plus" />
+        <span>{{ t('piggy.new') }}</span>
+      </button>
     }
   </section>
 </div>

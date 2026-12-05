@@ -381,6 +381,13 @@
   font-size: 0.8125rem;
 }
 
+/* What rollover added to or took off the limit above it. */
+.limit-carry {
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
 .limit-status {
   display: flex;
   align-items: center;
@@ -566,6 +573,83 @@
   white-space: nowrap;
 }
 
+/* ---------- Piggy banks ---------- */
+
+.piggy-card {
+  display: grid;
+  align-content: start;
+}
+
+.piggy-total {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1.1rem;
+}
+
+.piggy-total-copy {
+  min-width: 0;
+}
+
+.piggy-total-value {
+  overflow: hidden;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.piggy-list {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* The name and what is saved, the deposit button, then the progress across both. */
+.piggy-list > li {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+}
+
+.piggy-list .progress {
+  grid-column: 1 / -1;
+}
+
+.piggy-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.piggy-copy > strong,
+.piggy-copy > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.piggy-copy > strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.piggy-copy > small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.piggy-more,
+.piggy-cta {
+  justify-self: start;
+  margin-top: 0.85rem;
+}
+
 /* ---------- Wider layouts ---------- */
 
 @container home (min-width: 560px) {
@@ -622,7 +706,7 @@
     grid-template-areas:
       "hero balance"
       "month upcoming"
-      "recent recent";
+      "recent piggy";
     gap: 1.25rem;
   }
 
@@ -630,20 +714,23 @@
     grid-template-areas:
       "hero balance"
       "month limits"
-      "recent upcoming";
+      "recent upcoming"
+      "recent piggy";
   }
 
   .home-grid.is-empty {
     grid-template-areas:
       "hero balance"
-      "welcome upcoming";
+      "welcome upcoming"
+      "welcome piggy";
   }
 
   .home-grid.is-empty.has-limits {
     grid-template-areas:
       "hero balance"
       "welcome limits"
-      "welcome upcoming";
+      "welcome upcoming"
+      "welcome piggy";
   }
 
   .hero {
@@ -677,6 +764,10 @@
 
   .upcoming-card {
     grid-area: upcoming;
+  }
+
+  .piggy-card {
+    grid-area: piggy;
   }
 
   .limit-gauges {

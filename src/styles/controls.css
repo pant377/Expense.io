@@ -692,6 +692,69 @@
   outline-offset: 2px;
 }
 
+/* ---------- Form layout ---------- */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.span-all {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* A boxed row for one optional setting, usually a switch or a checkbox. */
+.option-row {
+  padding: 0.8rem 0.9rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+/* An option row that holds more than its switch: the switch, then what depends on it. */
+.option-stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.option-note {
+  padding-top: 0.65rem;
+  color: var(--text-muted);
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.inline-form > .input {
+  flex: 1 1 11rem;
+}
+
+@media (max-width: 520px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-actions > .btn,
+  .inline-form > .btn {
+    flex: 1;
+  }
+}
+
 /* ---------- Language toggle (shared component) ---------- */
 
 .language-toggle {

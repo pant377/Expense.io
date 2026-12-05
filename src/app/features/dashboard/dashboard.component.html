@@ -65,19 +65,36 @@
 
         <div class="user-card">
           <span class="avatar" aria-hidden="true">{{ initials(vm.user) }}</span>
-          <span class="user-copy">
-            <strong>{{ vm.user.displayName || t('dashboard.accountFallback') }}</strong>
-            <small>{{ vm.user.email }}</small>
-          </span>
-          <button
-            class="icon-btn"
-            type="button"
-            [attr.aria-label]="t('dashboard.signOut')"
-            [attr.title]="t('dashboard.signOut')"
-            (click)="logout()"
-          >
-            <app-icon name="logout" />
-          </button>
+          @if (vm.user.isGuest) {
+            <span class="user-copy">
+              <strong>{{ t('guest.name') }}</strong>
+              <small [attr.title]="t('guest.storedLocally')">
+                {{ t('guest.storedLocally') }}
+              </small>
+            </span>
+            <a
+              class="icon-btn"
+              routerLink="/auth"
+              [attr.aria-label]="t('guest.signIn')"
+              [attr.title]="t('guest.signIn')"
+            >
+              <app-icon name="user" />
+            </a>
+          } @else {
+            <span class="user-copy">
+              <strong>{{ vm.user.displayName || t('dashboard.accountFallback') }}</strong>
+              <small>{{ vm.user.email }}</small>
+            </span>
+            <button
+              class="icon-btn"
+              type="button"
+              [attr.aria-label]="t('dashboard.signOut')"
+              [attr.title]="t('dashboard.signOut')"
+              (click)="logout()"
+            >
+              <app-icon name="logout" />
+            </button>
+          }
         </div>
       </div>
     </aside>
@@ -118,6 +135,11 @@
                 (remove)="requestDelete($event)"
                 (importPdf)="statementPdfInput.click()"
                 (manageRecurring)="openRecurringExpenses()"
+                (managePiggyBanks)="openPiggyBanks()"
+                (newPiggyBank)="openPiggyBanks({ kind: 'create' })"
+                (depositToPiggyBank)="
+                  openPiggyBanks({ kind: 'deposit', bankId: $event.id })
+                "
                 (editBalance)="openBalanceSettings()"
                 (editLimits)="openLimitSettings()"
               />
@@ -1017,17 +1039,39 @@
                       <span class="avatar avatar-lg" aria-hidden="true">
                         {{ initials(vm.user) }}
                       </span>
-                      <span class="profile-copy">
-                        <strong>
-                          {{ vm.user.displayName || t('dashboard.accountFallback') }}
-                        </strong>
-                        <small>{{ vm.user.email }}</small>
-                      </span>
-                      <button class="btn btn-secondary btn-sm" type="button" (click)="logout()">
-                        <app-icon name="logout" />
-                        <span>{{ t('dashboard.signOut') }}</span>
-                      </button>
+                      @if (vm.user.isGuest) {
+                        <span class="profile-copy">
+                          <strong>{{ t('guest.name') }}</strong>
+                          <small>{{ t('guest.storedLocally') }}</small>
+                        </span>
+                        <a class="btn btn-primary btn-sm" routerLink="/auth">
+                          <app-icon name="user" />
+                          <span>{{ t('guest.signIn') }}</span>
+                        </a>
+                      } @else {
+                        <span class="profile-copy">
+                          <strong>
+                            {{ vm.user.displayName || t('dashboard.accountFallback') }}
+                          </strong>
+                          <small>{{ vm.user.email }}</small>
+                        </span>
+                        <button class="btn btn-secondary btn-sm" type="button" (click)="logout()">
+                          <app-icon name="logout" />
+                          <span>{{ t('dashboard.signOut') }}</span>
+                        </button>
+                      }
                     </div>
+
+                    @if (vm.user.isGuest) {
+                      <div class="notice guest-notice">
+                        <app-icon name="info" />
+                        <div>
+                          <strong>{{ t('guest.bannerTitle') }}</strong>
+                          <p>{{ t('guest.bannerDescription') }}</p>
+                          <p>{{ t('guest.photosNeedAccount') }}</p>
+                        </div>
+                      </div>
+                    }
                   </section>
 
                   <section class="card card-pad" aria-labelledby="preferences-settings-title">
@@ -1087,6 +1131,126 @@
                         </div>
                       </div>
                     </div>
+                  </section>
+
+                  <section class="card card-pad" aria-labelledby="data-settings-title">
+                    <header class="settings-heading">
+                      <h2 id="data-settings-title" class="card-title">
+                        {{ t('backup.title') }}
+                      </h2>
+                      <p class="card-subtitle">{{ t('backup.description') }}</p>
+                    </header>
+
+                    <div class="setting-rows">
+                      @if (localDataPending()) {
+                        <div class="setting-row setting-row-action">
+                          <span class="icon-tile icon-tile-accent" aria-hidden="true">
+                            <app-icon name="user" />
+                          </span>
+                          <span class="setting-copy">
+                            <strong>{{ t('migrate.cardTitle') }}</strong>
+                            <small>
+                              {{
+                                t('migrate.cardDescription', {
+                                  count: localTransactionCount(),
+                                })
+                              }}
+                            </small>
+                          </span>
+                          <span class="setting-actions">
+                            <button
+                              class="btn btn-primary btn-sm"
+                              type="button"
+                              [disabled]="isMigratingLocalData()"
+                              (click)="migrateLocalData()"
+                            >
+                              {{
+                                isMigratingLocalData()
+                                  ? t('migrate.working')
+                                  : t('migrate.confirm')
+                              }}
+                            </button>
+                            <button
+                              class="btn btn-ghost btn-sm"
+                              type="button"
+                              [disabled]="isMigratingLocalData()"
+                              (click)="discardLocalData()"
+                            >
+                              {{ t('migrate.discard') }}
+                            </button>
+                          </span>
+                        </div>
+                      }
+
+                      <div class="setting-row setting-row-action">
+                        <span class="icon-tile" aria-hidden="true">
+                          <app-icon name="download" />
+                        </span>
+                        <span class="setting-copy">
+                          <strong>{{ t('backup.export') }}</strong>
+                          <small>{{ t('backup.exportDescription') }}</small>
+                        </span>
+                        <button
+                          class="btn btn-secondary btn-sm"
+                          type="button"
+                          [disabled]="isExportingBackup()"
+                          (click)="exportBackup()"
+                        >
+                          {{
+                            isExportingBackup()
+                              ? t('backup.exporting')
+                              : t('backup.exportAction')
+                          }}
+                        </button>
+                      </div>
+
+                      <div class="setting-row setting-row-action">
+                        <span class="icon-tile" aria-hidden="true">
+                          <app-icon name="upload" />
+                        </span>
+                        <span class="setting-copy">
+                          <strong>{{ t('backup.import') }}</strong>
+                          <small>{{ t('backup.importDescription') }}</small>
+                        </span>
+                        <input
+                          #backupFileInput
+                          hidden
+                          type="file"
+                          accept="application/json,.json"
+                          (change)="selectBackupFile($event)"
+                        >
+                        <button
+                          class="btn btn-secondary btn-sm"
+                          type="button"
+                          [disabled]="isReadingBackup()"
+                          (click)="backupFileInput.click()"
+                        >
+                          {{
+                            isReadingBackup()
+                              ? t('backup.reading')
+                              : t('backup.importAction')
+                          }}
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card card-pad" aria-labelledby="template-settings-title">
+                    <header class="settings-heading">
+                      <h2 id="template-settings-title" class="card-title">
+                        {{ t('templates.title') }}
+                      </h2>
+                      <p class="card-subtitle">{{ t('templates.description') }}</p>
+                    </header>
+
+                    <app-template-settings
+                      [templates]="templates()"
+                      [candidates]="templateCandidates()"
+                      [limit]="maxTemplates"
+                      [busy]="isSavingTemplates()"
+                      (pin)="pinSuggestion($event)"
+                      (remove)="removeTemplate($event)"
+                    />
                   </section>
 
                   <section class="card card-pad" aria-labelledby="custom-categories-settings-title">
@@ -1369,20 +1533,43 @@
                         <span class="switch" aria-hidden="true"></span>
                       </label>
 
-                      <label class="switch-row option-row span-all">
-                        <input
-                          class="sr-only"
-                          type="checkbox"
-                          formControlName="emailAlertsEnabled"
-                        >
-                        <span class="switch-copy">
-                          <strong>{{ t('limits.emailAlertsTitle') }}</strong>
-                          <small>{{ t('limits.emailAlertsDescription') }}</small>
-                        </span>
-                        <span class="switch" aria-hidden="true"></span>
-                      </label>
+                      <div class="option-row option-stack span-all">
+                        <label class="switch-row">
+                          <input
+                            class="sr-only"
+                            type="checkbox"
+                            formControlName="rolloverEnabled"
+                          >
+                          <span class="switch-copy">
+                            <strong>{{ t('limits.rollover') }}</strong>
+                            <small>{{ t('limits.rolloverDescription') }}</small>
+                          </span>
+                          <span class="switch" aria-hidden="true"></span>
+                        </label>
 
-                      @if (spendingLimitForm.controls.emailAlertsEnabled.value) {
+                        @if (rolloverNote(vm.limits, vm.limitSummary.monthly); as note) {
+                          <p class="option-note" aria-live="polite">{{ note }}</p>
+                        }
+                      </div>
+
+                      @if (!vm.user.isGuest) {
+                        <label class="switch-row option-row span-all">
+                          <input
+                            class="sr-only"
+                            type="checkbox"
+                            formControlName="emailAlertsEnabled"
+                          >
+                          <span class="switch-copy">
+                            <strong>{{ t('limits.emailAlertsTitle') }}</strong>
+                            <small>{{ t('limits.emailAlertsDescription') }}</small>
+                          </span>
+                          <span class="switch" aria-hidden="true"></span>
+                        </label>
+                      }
+
+                      @if (
+                        !vm.user.isGuest && spendingLimitForm.controls.emailAlertsEnabled.value
+                      ) {
                         <div class="threshold-grid span-all">
                           <label class="check option-row">
                             <input
@@ -1477,19 +1664,35 @@
                       </button>
                     </div>
 
-                    <div class="danger-row">
-                      <span class="setting-copy">
-                        <strong>{{ t('settings.deleteAccount') }}</strong>
-                        <small>{{ t('settings.deleteDescription') }}</small>
-                      </span>
-                      <button
-                        class="btn btn-danger btn-sm"
-                        type="button"
-                        (click)="openDeleteAccount()"
-                      >
-                        {{ t('settings.deleteAccount') }}
-                      </button>
-                    </div>
+                    @if (vm.user.isGuest) {
+                      <div class="danger-row">
+                        <span class="setting-copy">
+                          <strong>{{ t('guest.deleteData') }}</strong>
+                          <small>{{ t('guest.deleteDataDescription') }}</small>
+                        </span>
+                        <button
+                          class="btn btn-danger btn-sm"
+                          type="button"
+                          (click)="confirmDeleteLocalData()"
+                        >
+                          {{ t('guest.deleteData') }}
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="danger-row">
+                        <span class="setting-copy">
+                          <strong>{{ t('settings.deleteAccount') }}</strong>
+                          <small>{{ t('settings.deleteDescription') }}</small>
+                        </span>
+                        <button
+                          class="btn btn-danger btn-sm"
+                          type="button"
+                          (click)="openDeleteAccount()"
+                        >
+                          {{ t('settings.deleteAccount') }}
+                        </button>
+                      </div>
+                    }
                   </section>
                 </div>
               </div>
@@ -1524,6 +1727,40 @@
       }
     </nav>
   </div>
+
+  @if (piggyBanksOpen()) {
+    <app-piggy-banks-dialog
+      [banks]="vm.piggyBanks"
+      [totalSavedCents]="vm.piggySavedCents"
+      [baseCurrency]="vm.baseCurrency"
+      [currencies]="currencies"
+      [paymentMethods]="paymentMethods"
+      [defaultPaymentMethod]="expenseForm.controls.paymentMethod.value"
+      [maxBanks]="maxPiggyBanks"
+      [today]="today()"
+      [busy]="isSavingPiggyBank()"
+      [error]="piggyBankError()"
+      [(view)]="piggyBankView"
+      (closed)="closePiggyBanks()"
+      (errorDismissed)="piggyBankError.set('')"
+      (create)="createPiggyBank($event)"
+      (update)="updatePiggyBank($event)"
+      (remove)="deletePiggyBank($event)"
+      (move)="movePiggyBank($event)"
+    />
+  }
+
+  @if (backupImport(); as review) {
+    <app-backup-import-dialog
+      [review]="review"
+      [busy]="isImportingBackup()"
+      [error]="backupImportError()"
+      [(mode)]="backupImportMode"
+      (closed)="cancelBackupImport()"
+      (confirmed)="confirmBackupImport()"
+      (errorDismissed)="backupImportError.set('')"
+    />
+  }
 
   @if (statementImportOpen()) {
     <div class="modal-backdrop" (click)="cancelStatementImport()">
@@ -1948,6 +2185,10 @@
             }
           </div>
 
+          @if (quickFill().length) {
+            <app-quick-fill [suggestions]="quickFill()" (pick)="applySuggestion($event)" />
+          }
+
           <div
             class="amount-field"
             [class.field-invalid]="
@@ -2010,7 +2251,12 @@
               formControlName="description"
               maxlength="120"
               autocomplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="description-suggestions"
               [placeholder]="t('expense.descriptionPlaceholder')"
+              [attr.aria-expanded]="descriptionSuggestions.expanded()"
+              [attr.aria-activedescendant]="descriptionSuggestions.activeOptionId()"
               [attr.aria-invalid]="
                 expenseForm.controls.description.invalid &&
                 expenseForm.controls.description.touched
@@ -2021,7 +2267,18 @@
                   ? 'description-error'
                   : null
               "
+              (focus)="descriptionSuggestions.setFocused(true)"
+              (blur)="descriptionSuggestions.setFocused(false)"
+              (keydown)="descriptionSuggestions.handleKeydown($event)"
             >
+            <app-suggestion-list
+              #descriptionSuggestions
+              listId="description-suggestions"
+              [label]="t('quickFill.suggestions')"
+              [query]="descriptionQuery()"
+              [suggestions]="descriptionMatches()"
+              (pick)="applySuggestion($event)"
+            />
             @if (
               expenseForm.controls.description.invalid &&
               expenseForm.controls.description.touched
@@ -2138,7 +2395,7 @@
             </div>
           </div>
 
-          @if (!expenseForm.controls.recurring.value) {
+          @if (!expenseForm.controls.recurring.value && !isGuest()) {
             <div class="option-row action-row">
               <span class="switch-copy">
                 <strong>{{ t('expense.photo') }}</strong>
@@ -2215,6 +2472,25 @@
               </div>
             }
           </div>
+
+          @if (templateLimitReached() && !matchingTemplate()) {
+            <p class="field-hint">{{ t('templates.limit', { count: maxTemplates }) }}</p>
+          } @else {
+            <label class="switch-row option-row">
+              <input class="sr-only" type="checkbox" formControlName="saveAsTemplate">
+              <span class="switch-copy">
+                <strong>{{ t('expense.saveTemplate') }}</strong>
+                <small>
+                  {{
+                    matchingTemplate()
+                      ? t('expense.saveTemplateExisting')
+                      : t('expense.saveTemplateDescription')
+                  }}
+                </small>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          }
 
           <div class="option-row action-row">
             <span class="switch-copy">
@@ -2468,53 +2744,37 @@
             </div>
           </div>
 
-          <div class="option-row action-row">
-            <span class="switch-copy">
-              <strong>{{ t('expense.photo') }}</strong>
-              <small>{{ t('expense.photoDescription') }}</small>
-            </span>
-            <input
-              id="edit-expense-photo"
-              class="sr-only"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              (change)="selectExpensePhoto($event, 'edit')"
-            >
-            <label class="btn btn-secondary btn-sm" for="edit-expense-photo">
-              <app-icon name="camera" />
-              <span>
-                {{
-                  editExpensePhoto() || (!editExpensePhotoRemoved() && expense.photoStoragePath)
-                    ? t('expense.photoReplace')
-                    : t('expense.photoAdd')
-                }}
+          @if (!isGuest()) {
+            <div class="option-row action-row">
+              <span class="switch-copy">
+                <strong>{{ t('expense.photo') }}</strong>
+                <small>{{ t('expense.photoDescription') }}</small>
               </span>
-            </label>
-
-            @if (editExpensePhotoPreviewUrl(); as previewUrl) {
-              <div class="photo-preview">
-                <img [src]="previewUrl" [alt]="editExpensePhoto()?.name ?? ''">
+              <input
+                id="edit-expense-photo"
+                class="sr-only"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                (change)="selectExpensePhoto($event, 'edit')"
+              >
+              <label class="btn btn-secondary btn-sm" for="edit-expense-photo">
+                <app-icon name="camera" />
                 <span>
-                  <strong>{{ editExpensePhoto()?.name }}</strong>
-                  <small>{{ t('expense.photoReady') }}</small>
+                  {{
+                    editExpensePhoto() || (!editExpensePhotoRemoved() && expense.photoStoragePath)
+                      ? t('expense.photoReplace')
+                      : t('expense.photoAdd')
+                  }}
                 </span>
-                <button
-                  class="icon-btn icon-btn-sm icon-btn-danger"
-                  type="button"
-                  [attr.aria-label]="t('expense.photoRemove')"
-                  (click)="removeEditExpensePhoto()"
-                >
-                  <app-icon name="close" />
-                </button>
-              </div>
-            } @else if (!editExpensePhotoRemoved()) {
-              @if (expensePhotoUrl(expense); as existingPhotoUrl) {
+              </label>
+
+              @if (editExpensePhotoPreviewUrl(); as previewUrl) {
                 <div class="photo-preview">
-                  <img [src]="existingPhotoUrl" [alt]="expense.photoFileName ?? t('expense.photo')">
+                  <img [src]="previewUrl" [alt]="editExpensePhoto()?.name ?? ''">
                   <span>
-                    <strong>{{ expense.photoFileName }}</strong>
-                    <small>{{ t('expense.photoExisting') }}</small>
+                    <strong>{{ editExpensePhoto()?.name }}</strong>
+                    <small>{{ t('expense.photoReady') }}</small>
                   </span>
                   <button
                     class="icon-btn icon-btn-sm icon-btn-danger"
@@ -2525,15 +2785,33 @@
                     <app-icon name="close" />
                   </button>
                 </div>
+              } @else if (!editExpensePhotoRemoved()) {
+                @if (expensePhotoUrl(expense); as existingPhotoUrl) {
+                  <div class="photo-preview">
+                    <img [src]="existingPhotoUrl" [alt]="expense.photoFileName ?? t('expense.photo')">
+                    <span>
+                      <strong>{{ expense.photoFileName }}</strong>
+                      <small>{{ t('expense.photoExisting') }}</small>
+                    </span>
+                    <button
+                      class="icon-btn icon-btn-sm icon-btn-danger"
+                      type="button"
+                      [attr.aria-label]="t('expense.photoRemove')"
+                      (click)="removeEditExpensePhoto()"
+                    >
+                      <app-icon name="close" />
+                    </button>
+                  </div>
+                }
               }
-            }
 
-            @if (editExpensePhotoError(); as photoError) {
-              <small class="field-error" role="alert">
-                {{ expensePhotoErrorMessage(photoError) }}
-              </small>
-            }
-          </div>
+              @if (editExpensePhotoError(); as photoError) {
+                <small class="field-error" role="alert">
+                  {{ expensePhotoErrorMessage(photoError) }}
+                </small>
+              }
+            </div>
+          }
 
           @if (editError()) {
             <app-dismissible-message
@@ -2845,9 +3123,10 @@
       appDialogFocus
       (click)="$event.stopPropagation()"
     >
+      @let neutral = request.tone === 'neutral';
       <div class="modal-body dialog-body">
-        <div class="dialog-icon" aria-hidden="true">
-          <app-icon name="alert" />
+        <div class="dialog-icon" [class.dialog-icon-neutral]="neutral" aria-hidden="true">
+          <app-icon [name]="neutral ? 'info' : 'alert'" />
         </div>
         <div>
           <h2 id="confirmation-title" class="modal-title">{{ request.title }}</h2>
@@ -2862,9 +3141,15 @@
           data-autofocus
           (click)="resolveConfirmation(false)"
         >
-          {{ t('common.cancel') }}
+          {{ request.cancelLabel ?? t('common.cancel') }}
         </button>
-        <button class="btn btn-danger" type="button" (click)="resolveConfirmation(true)">
+        <button
+          class="btn"
+          type="button"
+          [class.btn-danger]="!neutral"
+          [class.btn-primary]="neutral"
+          (click)="resolveConfirmation(true)"
+        >
           {{ request.confirmLabel }}
         </button>
       </footer>

@@ -129,6 +129,12 @@
   height: 1.5rem;
 }
 
+/* For a dialog that asks a plain question instead of confirming something destructive. */
+.dialog-icon-neutral {
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
 @media (max-width: 640px) {
   .modal-backdrop {
     place-items: end stretch;

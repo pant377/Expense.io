@@ -11,9 +11,12 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
+import { backupToExpense, newBackupExpense } from '../backup/backup.model';
 import { firestore } from '../firebase/firebase.client';
+import { LocalDataService } from '../local/local-data.service';
+import { isLocalUserId, newLocalId } from '../local/local-user';
 import { Expense, ExpenseDraft, normalizeExpense } from './expense.model';
 import {
   ExpensePhotoMetadata,
@@ -25,12 +28,23 @@ export type ExpensePhotoUpdate =
   | { action: 'remove' }
   | { action: 'replace'; file: File };
 
+/**
+ * Transactions of an account in Firestore, or of a guest in local storage. Receipt photos
+ * need an account, so they are ignored for a guest.
+ */
 @Injectable({ providedIn: 'root' })
 export class ExpenseService {
   private readonly zone = inject(NgZone);
   private readonly expensePhotoService = inject(ExpensePhotoService);
+  private readonly localData = inject(LocalDataService);
 
   watchExpenses(userId: string): Observable<Expense[]> {
+    if (isLocalUserId(userId)) {
+      return this.localData
+        .select((data) => data.expenses)
+        .pipe(map((expenses) => expenses.map(backupToExpense)));
+    }
+
     const expenses = collection(firestore, `users/${userId}/expenses`);
 
     return new Observable<Expense[]>((subscriber) =>
@@ -58,6 +72,14 @@ export class ExpenseService {
     expense: ExpenseDraft,
     photo: File | null = null,
   ): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.localData.write((data) => ({
+        ...data,
+        expenses: [...data.expenses, newBackupExpense(newLocalId(), expense)],
+      }));
+      return;
+    }
+
     const expenses = collection(firestore, `users/${userId}/expenses`);
     const expenseReference = doc(expenses);
     let photoMetadata: ExpensePhotoMetadata | null = null;
@@ -93,6 +115,11 @@ export class ExpenseService {
     expenseId: string,
     photoStoragePath: string | null = null,
   ): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.deleteLocalExpenses(new Set([expenseId]));
+      return;
+    }
+
     await deleteDoc(doc(firestore, `users/${userId}/expenses/${expenseId}`));
 
     if (photoStoragePath) {
@@ -104,6 +131,11 @@ export class ExpenseService {
     userId: string,
     expenses: readonly Expense[],
   ): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.deleteLocalExpenses(new Set(expenses.map((expense) => expense.id)));
+      return;
+    }
+
     const batchSize = 450;
 
     for (let index = 0; index < expenses.length; index += batchSize) {
@@ -135,6 +167,21 @@ export class ExpenseService {
     expense: ExpenseDraft,
     photoUpdate: ExpensePhotoUpdate = { action: 'keep' },
   ): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.localData.write((data) => ({
+        ...data,
+        expenses: data.expenses.map((record) =>
+          record.id === expenseId
+            ? {
+                ...newBackupExpense(expenseId, expense),
+                createdAt: record.createdAt,
+              }
+            : record,
+        ),
+      }));
+      return;
+    }
+
     let photoFields: {
       photoStoragePath?: unknown;
       photoFileName?: unknown;
@@ -172,5 +219,12 @@ export class ExpenseService {
 
   dateToTimestamp(date: string): Timestamp {
     return Timestamp.fromDate(new Date(`${date}T12:00:00`));
+  }
+
+  private deleteLocalExpenses(expenseIds: ReadonlySet<string>): Promise<void> {
+    return this.localData.write((data) => ({
+      ...data,
+      expenses: data.expenses.filter((expense) => !expenseIds.has(expense.id)),
+    }));
   }
 }

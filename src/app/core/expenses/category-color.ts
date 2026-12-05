@@ -10,6 +10,7 @@ const BUILT_IN_CATEGORY_COLORS = new Map<string, string>([
   ['Subscriptions', '#b062c4'],
   ['FinancialExpenses', '#b8695a'],
   ['Investments', '#1f9d8f'],
+  ['Savings', '#7d9a34'],
   ['Gift', '#dd5a9a'],
   ['Other', '#6b7f8f'],
 ]);

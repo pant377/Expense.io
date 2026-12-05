@@ -20,6 +20,11 @@ const FIREBASE_ERROR_MESSAGES: Record<AppLanguage, Record<string, string>> = {
     'storage/unauthorized': 'You do not have permission to access this photo.',
     'storage/retry-limit-exceeded':
       'The photo upload timed out. Check your connection and try again.',
+    'piggy-bank/insufficient': 'You cannot withdraw more than what is saved.',
+    'piggy-bank/limit': 'This amount is more than a piggy bank can hold.',
+    'piggy-bank/not-found': 'This piggy bank no longer exists.',
+    'local/storage-failed':
+      'The change could not be saved in this browser. Its storage may be full or blocked.',
     'permission-denied': 'You do not have permission to access this data.',
     unavailable: 'The service is temporarily unavailable. Check your connection.',
   },
@@ -46,6 +51,12 @@ const FIREBASE_ERROR_MESSAGES: Record<AppLanguage, Record<string, string>> = {
       'Δεν έχεις δικαίωμα πρόσβασης σε αυτή τη φωτογραφία.',
     'storage/retry-limit-exceeded':
       'Η μεταφόρτωση της φωτογραφίας καθυστέρησε πολύ. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.',
+    'piggy-bank/insufficient':
+      'Δεν μπορείς να κάνεις ανάληψη μεγαλύτερη από όσα έχει ο κουμπαράς.',
+    'piggy-bank/limit': 'Το ποσό ξεπερνά όσα μπορεί να χωρέσει ένας κουμπαράς.',
+    'piggy-bank/not-found': 'Αυτός ο κουμπαράς δεν υπάρχει πια.',
+    'local/storage-failed':
+      'Η αλλαγή δεν αποθηκεύτηκε σε αυτόν τον browser. Ο χώρος αποθήκευσής του μπορεί να είναι γεμάτος ή αποκλεισμένος.',
     'permission-denied': 'Δεν έχεις δικαίωμα πρόσβασης σε αυτά τα δεδομένα.',
     unavailable: 'Η υπηρεσία δεν είναι προσωρινά διαθέσιμη. Έλεγξε τη σύνδεσή σου.',
   },

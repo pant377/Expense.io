@@ -15,11 +15,24 @@ export const EXPENSE_CATEGORIES = [
   'Subscriptions',
   'FinancialExpenses',
   'Investments',
+  'Savings',
   'Gift',
   'Other',
 ] as const;
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number] | string;
+
+/** The category of the transactions that piggy bank deposits and withdrawals record. */
+export const SAVINGS_CATEGORY: ExpenseCategory = 'Savings';
+
+const BUILT_IN_CATEGORY_KEYS = new Set(
+  EXPENSE_CATEGORIES.map((category) => category.toLowerCase()),
+);
+
+/** Whether a name is one of the built-in categories, whatever its letter case. */
+export function isBuiltInCategoryName(name: string): boolean {
+  return BUILT_IN_CATEGORY_KEYS.has(name.trim().toLowerCase());
+}
 
 export const TRANSACTION_TYPES = ['expense', 'income'] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];

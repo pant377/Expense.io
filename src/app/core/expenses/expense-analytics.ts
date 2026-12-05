@@ -378,3 +378,76 @@ function isOnOrBeforeMonthAndDay(date: Date, cutoff: Date): boolean {
       date.getDate() <= cutoff.getDate())
   );
 }
+
+/** Reads saved analytics filters, keeping `defaults` for every missing or invalid field. */
+export function normalizeAnalyticsFilters(
+  data: Record<string, unknown>,
+  defaults: AnalyticsFilters,
+): AnalyticsFilters {
+  return {
+    mode: isAnalyticsMode(data['mode']) ? data['mode'] : defaults.mode,
+    year: isAnalyticsYear(data['year']) ? data['year'] : defaults.year,
+    month: isAnalyticsMonth(data['month']) ? data['month'] : defaults.month,
+    category: isAnalyticsCategory(data['category'])
+      ? data['category']
+      : defaults.category,
+    transactionType: isAnalyticsTransactionType(data['transactionType'])
+      ? data['transactionType']
+      : defaults.transactionType,
+  };
+}
+
+/** Reads analytics filters that must be complete, or returns `null`. */
+export function parseAnalyticsFilters(value: unknown): AnalyticsFilters | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+
+  const data = value as Record<string, unknown>;
+
+  return isAnalyticsMode(data['mode']) &&
+    isAnalyticsYear(data['year']) &&
+    isAnalyticsMonth(data['month']) &&
+    isAnalyticsCategory(data['category']) &&
+    isAnalyticsTransactionType(data['transactionType'])
+    ? {
+        mode: data['mode'],
+        year: data['year'],
+        month: data['month'],
+        category: data['category'],
+        transactionType: data['transactionType'],
+      }
+    : null;
+}
+
+function isAnalyticsMode(value: unknown): value is AnalyticsMode {
+  return value === 'month' || value === 'year';
+}
+
+function isAnalyticsTransactionType(
+  value: unknown,
+): value is AnalyticsTransactionType {
+  return value === 'expense' || value === 'income' || value === 'merged';
+}
+
+function isAnalyticsYear(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1900 &&
+    value <= 2200
+  );
+}
+
+function isAnalyticsMonth(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 11
+  );
+}
+
+function isAnalyticsCategory(value: unknown): value is AnalyticsCategory {
+  return typeof value === 'string' && value.length > 0 && value.length <= 50;
+}

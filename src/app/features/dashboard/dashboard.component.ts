@@ -17,9 +17,14 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import {
+  takeUntilDestroyed,
+  toObservable,
+  toSignal,
+} from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Timestamp } from 'firebase/firestore';
@@ -36,8 +41,16 @@ import {
 import { CustomCategoryService } from '../../core/expenses/custom-category.service';
 
 import { AccountService } from '../../core/account/account.service';
-import { AuthService } from '../../core/auth/auth.service';
+import { AppUser, AuthService } from '../../core/auth/auth.service';
 import { userInitials } from '../../core/auth/user-initials';
+import {
+  BackupFileError,
+  BackupImportMode,
+  isBackupDataEmpty,
+  parseBackupFile,
+  serializeBackup,
+} from '../../core/backup/backup.model';
+import { BackupService } from '../../core/backup/backup.service';
 import {
   BalanceBaseline,
   EMPTY_BALANCE_BASELINE,
@@ -60,11 +73,14 @@ import {
   EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
   TRANSACTION_TYPES,
+  SAVINGS_CATEGORY,
   Expense,
   ExpenseCategory,
+  ExpenseDraft,
   PaymentMethod,
   TransactionType,
   eurosToCents,
+  isBuiltInCategoryName,
 } from '../../core/expenses/expense.model';
 import { categoryColor } from '../../core/expenses/category-color';
 import { CategoryIconComponent } from '../../core/expenses/category-icon.component';
@@ -108,6 +124,20 @@ import {
   upcomingRecurringSchedules,
 } from '../../core/expenses/recurring-expense.model';
 import { RecurringExpenseService } from '../../core/expenses/recurring-expense.service';
+import {
+  ExpenseSuggestion,
+  buildExpenseSuggestions,
+  matchSuggestions,
+  quickFillSuggestions,
+} from '../../core/expenses/expense-suggestions';
+import {
+  MAX_TRANSACTION_TEMPLATES,
+  TransactionTemplate,
+  findTransactionTemplate,
+  transactionTemplateKey,
+  upsertTransactionTemplate,
+} from '../../core/expenses/transaction-template.model';
+import { TransactionTemplateService } from '../../core/expenses/transaction-template.service';
 import { formatDateKey, formatMonthName } from '../../core/i18n/date-labels';
 import { LanguageService } from '../../core/i18n/language.service';
 import { LanguageToggleComponent } from '../../core/i18n/language-toggle.component';
@@ -115,14 +145,27 @@ import { AppLanguage, TranslationKey } from '../../core/i18n/translations';
 import { DismissibleMessageComponent } from '../../core/messages/dismissible-message.component';
 import {
   EMPTY_SPENDING_LIMITS,
+  SpendingLimitStatus,
   SpendingLimits,
   buildSpendingLimitSummary,
   convertCurrency,
+  monthKey,
+  nextRolloverState,
 } from '../../core/limits/spending-limit.model';
 import { SpendingLimitService } from '../../core/limits/spending-limit.service';
+import { LocalDataService } from '../../core/local/local-data.service';
+import { LOCAL_USER_ID, newLocalId } from '../../core/local/local-user';
 import { CurrencyService } from '../../core/currency/currency.service';
-import { formatMoney } from '../../core/currency/format-money';
+import { DEFAULT_EXCHANGE_RATES } from '../../core/currency/exchange-rates';
+import { currencySymbol, formatMoney } from '../../core/currency/format-money';
 import { paginateItems } from '../../core/pagination/pagination';
+import {
+  MAX_PIGGY_BANKS,
+  PiggyBank,
+  PiggyBankDraft,
+  totalPiggyBankSavingsCents,
+} from '../../core/piggy-banks/piggy-bank.model';
+import { PiggyBankService } from '../../core/piggy-banks/piggy-bank.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { DialogFocusDirective } from '../../core/ui/dialog-focus.directive';
 import { IconComponent, IconName } from '../../core/ui/icon.component';
@@ -131,7 +174,20 @@ import {
   dashboardViewFromPath,
   dashboardViewPath,
 } from './dashboard-view';
+import {
+  BackupImportDialogComponent,
+  BackupImportReview,
+} from './backup/backup-import-dialog.component';
 import { DashboardHomeComponent } from './home/dashboard-home.component';
+import {
+  PiggyBankDialogView,
+  PiggyBankMoveRequest,
+  PiggyBankUpdateRequest,
+  PiggyBanksDialogComponent,
+} from './piggy-banks/piggy-banks-dialog.component';
+import { QuickFillComponent } from './quick-fill/quick-fill.component';
+import { SuggestionListComponent } from './quick-fill/suggestion-list.component';
+import { TemplateSettingsComponent } from './templates/template-settings.component';
 import { TransactionRowComponent } from './transaction-row/transaction-row.component';
 
 interface PieSegment extends CategoryBreakdown {
@@ -153,6 +209,16 @@ interface ConfirmationRequest {
   title: string;
   message: string;
   confirmLabel: string;
+  /** What the other button says; "Cancel" unless given. */
+  cancelLabel?: string;
+  /** `danger` (the default) for something that deletes, `neutral` for a plain question. */
+  tone?: 'danger' | 'neutral';
+}
+
+/** What the amount field was last filled in with from a suggestion, and which one it was. */
+interface AppliedSuggestion {
+  key: string;
+  amount: number | null;
 }
 
 type TransactionFormTarget = 'create' | 'edit';
@@ -172,6 +238,16 @@ interface PdfTextItem {
 }
 
 const LAST_PAYMENT_METHOD_STORAGE_KEY = 'expense-io-last-payment-method';
+/** Set once the offer to move local data into the account was answered with "Not now". */
+const MIGRATION_DISMISSED_STORAGE_KEY = 'expense-io-migration-dismissed';
+const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
+const BACKUP_FILE_ERRORS: Record<BackupFileError, TranslationKey> = {
+  'invalid-json': 'backup.errorInvalidJson',
+  'not-a-backup': 'backup.errorNotBackup',
+  'unsupported-version': 'backup.errorVersion',
+};
+/** How many frequent transactions the templates card offers to save. */
+const TEMPLATE_CANDIDATE_COUNT = 5;
 const SUCCESS_TOAST_DURATION_MS = 4_000;
 const ERROR_TOAST_DURATION_MS = 8_000;
 
@@ -182,14 +258,19 @@ const ERROR_TOAST_DURATION_MS = 8_000;
     CurrencyPipe,
     DatePipe,
     DecimalPipe,
+    BackupImportDialogComponent,
     CategoryIconComponent,
     DashboardHomeComponent,
     DialogFocusDirective,
     DismissibleMessageComponent,
     IconComponent,
     LanguageToggleComponent,
+    PiggyBanksDialogComponent,
+    QuickFillComponent,
     ReactiveFormsModule,
     RouterLink,
+    SuggestionListComponent,
+    TemplateSettingsComponent,
     TransactionRowComponent,
   ],
   templateUrl: './dashboard.component.html',
@@ -200,6 +281,7 @@ export class DashboardComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly accountService = inject(AccountService);
   private readonly authService = inject(AuthService);
+  private readonly backupService = inject(BackupService);
   private readonly balanceBaselineService = inject(BalanceBaselineService);
   private readonly expenseService = inject(ExpenseService);
   private readonly expensePhotoService = inject(ExpensePhotoService);
@@ -210,6 +292,9 @@ export class DashboardComponent {
   );
   private readonly customCategoryService = inject(CustomCategoryService);
   private readonly currencyService = inject(CurrencyService);
+  private readonly localData = inject(LocalDataService);
+  private readonly piggyBankService = inject(PiggyBankService);
+  private readonly templateService = inject(TransactionTemplateService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
@@ -218,9 +303,17 @@ export class DashboardComponent {
   readonly theme = inject(ThemeService);
   private readonly injector = inject(Injector);
 
+  /** Whoever is using the app: an account, or a guest whose data stays in this browser. */
+  private readonly user = toSignal(this.authService.user$, { initialValue: null });
+  readonly isGuest = computed(() => this.user()?.isGuest ?? false);
+
   readonly customCategories = signal<string[]>([]);
   get allCategories(): string[] {
-    return [...EXPENSE_CATEGORIES, ...this.customCategories()];
+    // A custom category saved before its name became a built-in one is listed once.
+    return [
+      ...EXPENSE_CATEGORIES,
+      ...this.customCategories().filter((category) => !isBuiltInCategoryName(category)),
+    ];
   }
 
   readonly navigationItems: readonly NavigationItem[] = [
@@ -314,6 +407,38 @@ export class DashboardComponent {
   readonly editExpensePhotoError =
     signal<ExpensePhotoValidationError | null>(null);
   readonly editExpensePhotoRemoved = signal(false);
+  readonly maxPiggyBanks = MAX_PIGGY_BANKS;
+  readonly piggyBanksOpen = signal(false);
+  readonly piggyBankView = signal<PiggyBankDialogView>({ kind: 'list' });
+  readonly piggyBankError = signal('');
+  readonly isSavingPiggyBank = signal(false);
+  readonly maxTemplates = MAX_TRANSACTION_TEMPLATES;
+  readonly templates = signal<TransactionTemplate[]>([]);
+  readonly isSavingTemplates = signal(false);
+  readonly isExportingBackup = signal(false);
+  readonly isReadingBackup = signal(false);
+  readonly isImportingBackup = signal(false);
+  readonly backupImport = signal<BackupImportReview | null>(null);
+  readonly backupImportMode = signal<BackupImportMode>('merge');
+  readonly backupImportError = signal('');
+  readonly isMigratingLocalData = signal(false);
+  /** What this browser still holds from using the app without an account. */
+  private readonly localSnapshot = toSignal(
+    this.localData.select((data) => data),
+    { initialValue: this.localData.snapshot() },
+  );
+  /** An account is signed in while data saved without one is still in this browser. */
+  readonly localDataPending = computed(() => {
+    const user = this.user();
+
+    return user !== null && !user.isGuest && !isBackupDataEmpty(this.localSnapshot());
+  });
+  readonly localTransactionCount = computed(() => this.localSnapshot().expenses.length);
+  private migrationOffered = false;
+  private readonly currentLimits = signal<SpendingLimits>({ ...EMPTY_SPENDING_LIMITS });
+  private readonly currentRates = signal<Record<string, number>>({
+    ...DEFAULT_EXCHANGE_RATES,
+  });
   private readonly currentExpenses = signal<Expense[]>([]);
   private readonly expensePhotoUrls = signal<Record<string, string>>({});
   private readonly photoUrlRequests = new Set<string>();
@@ -331,6 +456,8 @@ export class DashboardComponent {
       this.deleteAccountOpen() ||
       this.recurringOpen() ||
       this.statementImportOpen() ||
+      this.piggyBanksOpen() ||
+      this.backupImport() !== null ||
       this.confirmation() !== null ||
       this.expensePendingDelete() !== null ||
       this.expensePendingEdit() !== null ||
@@ -355,6 +482,70 @@ export class DashboardComponent {
     recurring: [false],
     frequency: ['monthly' as RecurringFrequency, Validators.required],
     currency: ['EUR', Validators.required],
+    saveAsTemplate: [false],
+  });
+
+  /** The type the new-transaction form is set to; the suggestions follow it. */
+  private readonly composerType = toSignal(
+    this.expenseForm.controls.transactionType.valueChanges,
+    { initialValue: this.expenseForm.controls.transactionType.value },
+  );
+  /** What is typed as the description of the new transaction. */
+  readonly descriptionQuery = toSignal(
+    this.expenseForm.controls.description.valueChanges,
+    { initialValue: this.expenseForm.controls.description.value },
+  );
+  /** The suggestion the form was last filled in from. */
+  private readonly appliedSuggestion = signal<AppliedSuggestion | null>(null);
+  /** What the user enters again and again, learned from the transactions. */
+  private readonly historySuggestions = computed(() =>
+    buildExpenseSuggestions(this.currentExpenses()),
+  );
+  /** One-tap choices at the top of the new-transaction form. */
+  readonly quickFill = computed(() =>
+    quickFillSuggestions(
+      this.templates(),
+      this.historySuggestions(),
+      this.composerType(),
+    ),
+  );
+  /** Completions for the description that is being typed. */
+  readonly descriptionMatches = computed(() => {
+    const query = this.descriptionQuery();
+    const type = this.composerType();
+    const typedKey = transactionTemplateKey(query, type);
+    const appliedKey = this.appliedSuggestion()?.key;
+
+    // The suggestion the form already holds is not offered a second time.
+    return matchSuggestions(
+      this.templates(),
+      this.historySuggestions(),
+      query,
+      type,
+    ).filter((suggestion) => suggestion.key !== typedKey || typedKey !== appliedKey);
+  });
+  /** The saved template for what the form describes, when there is one. */
+  readonly matchingTemplate = computed(() =>
+    findTransactionTemplate(
+      this.templates(),
+      this.descriptionQuery(),
+      this.composerType(),
+    ),
+  );
+  readonly templateLimitReached = computed(
+    () => this.templates().length >= MAX_TRANSACTION_TEMPLATES,
+  );
+  /** Frequent transactions that are not templates yet, offered in Settings. */
+  readonly templateCandidates = computed(() => {
+    const savedKeys = new Set(
+      this.templates().map((template) =>
+        transactionTemplateKey(template.description, template.transactionType),
+      ),
+    );
+
+    return this.historySuggestions()
+      .filter((suggestion) => suggestion.count >= 2 && !savedKeys.has(suggestion.key))
+      .slice(0, TEMPLATE_CANDIDATE_COUNT);
   });
 
   readonly editExpenseForm = this.formBuilder.group({
@@ -385,6 +576,7 @@ export class DashboardComponent {
       [Validators.min(0.01), Validators.max(1_000_000_000)],
     ],
     excludeIncome: [true],
+    rolloverEnabled: [false],
     emailAlertsEnabled: [false],
     alertThreshold50: [false],
     alertThreshold80: [false],
@@ -429,6 +621,22 @@ export class DashboardComponent {
     });
 
     effect(() => {
+      const user = this.user();
+
+      if (user?.isGuest) {
+        // Whatever is saved from here on is offered again after the next sign-in.
+        forgetMigrationDismissed();
+      } else if (
+        this.localDataPending() &&
+        !this.migrationOffered &&
+        !migrationWasDismissed()
+      ) {
+        this.migrationOffered = true;
+        untracked(() => void this.offerLocalDataMigration());
+      }
+    });
+
+    effect(() => {
       const scroller = this.chartScroll()?.nativeElement;
 
       // Re-centers whenever the chart appears or its period changes.
@@ -461,6 +669,7 @@ export class DashboardComponent {
 
       const limits$ = this.spendingLimitService.watchLimits(user.uid).pipe(
         tap((limits) => {
+          this.currentLimits.set(limits);
           this.syncSpendingLimitForm(limits);
           if (!this.expenseForm.controls.currency.dirty) {
             this.expenseForm.controls.currency.setValue(limits.baseCurrency || 'EUR');
@@ -468,12 +677,26 @@ export class DashboardComponent {
         }),
         catchError((error: unknown) => {
           this.limitError.set(firebaseErrorMessage(error, this.language.current()));
+          this.currentLimits.set({ ...EMPTY_SPENDING_LIMITS });
           return of({ ...EMPTY_SPENDING_LIMITS });
         }),
       );
 
       const rates$ = this.currencyService.watchAndSyncRates(user.uid).pipe(
         catchError(() => of({ EUR: 1.0, USD: 1.08, GBP: 0.85, CHF: 0.96, JPY: 168.0, CAD: 1.48, AUD: 1.62 })),
+        tap((rates) => this.currentRates.set(rates)),
+      );
+
+      const piggyBanks$ = this.piggyBankService.watchPiggyBanks(user.uid).pipe(
+        catchError((error: unknown) => {
+          this.loadError.set(firebaseErrorMessage(error, this.language.current()));
+          return of([] as PiggyBank[]);
+        }),
+      );
+
+      const templates$ = this.templateService.watchTemplates(user.uid).pipe(
+        catchError(() => of([] as TransactionTemplate[])),
+        tap((templates) => this.templates.set(templates)),
       );
 
       const balanceBaseline$ = this.balanceBaselineService
@@ -537,7 +760,10 @@ export class DashboardComponent {
         balanceBaseline$,
         recurringSchedules$,
         customCategories$,
+        piggyBanks$,
+        // The last two only keep their signals up to date.
         analyticsPreferences$,
+        templates$,
       ]).pipe(
         map(([
           expenses,
@@ -546,6 +772,7 @@ export class DashboardComponent {
           balanceBaseline,
           recurringSchedules,
           customCategories,
+          piggyBanks,
         ]) => {
           const baseCurrency = limits.baseCurrency || 'EUR';
 
@@ -583,6 +810,12 @@ export class DashboardComponent {
             balanceBaseline,
             recurringSchedules,
             customCategories,
+            piggyBanks,
+            piggySavedCents: totalPiggyBankSavingsCents(
+              piggyBanks,
+              baseCurrency,
+              rates,
+            ),
             totalExpenseCents,
             totalIncomeCents,
             monthExpenseCents,
@@ -606,6 +839,8 @@ export class DashboardComponent {
             balanceBaseline: { ...EMPTY_BALANCE_BASELINE },
             recurringSchedules: [] as RecurringExpenseSchedule[],
             customCategories: [] as string[],
+            piggyBanks: [] as PiggyBank[],
+            piggySavedCents: 0,
             totalExpenseCents: 0,
             totalIncomeCents: 0,
             monthExpenseCents: 0,
@@ -725,17 +960,23 @@ export class DashboardComponent {
       recurring,
       frequency,
       currency,
+      saveAsTemplate,
     } = this.expenseForm.getRawValue();
 
     if (!user || amount === null || !paymentMethod) {
       return;
     }
 
+    // A full template list only takes a transaction that updates one of its templates.
+    const keepAsTemplate =
+      saveAsTemplate &&
+      (this.matchingTemplate() !== null || !this.templateLimitReached());
+
     this.isSaving.set(true);
     this.actionError.set('');
 
     try {
-      const draft = {
+      const draft: ExpenseDraft = {
         description: description.trim(),
         amountCents: eurosToCents(amount),
         category,
@@ -763,6 +1004,12 @@ export class DashboardComponent {
           this.newExpensePhoto(),
         );
       }
+
+      // The transaction is saved either way; a template that could not be is reported.
+      const templateError = keepAsTemplate
+        ? await this.keepAsTemplate(user.uid, draft)
+        : '';
+
       this.expensePage.set(1);
       this.clearNewExpensePhoto();
       this.rememberPaymentMethod(paymentMethod);
@@ -776,12 +1023,19 @@ export class DashboardComponent {
         recurring: false,
         frequency: 'monthly',
         currency: this.spendingLimitForm.get('baseCurrency')?.value || 'EUR',
+        saveAsTemplate: false,
       });
+      this.appliedSuggestion.set(null);
       this.newCategoryTarget.set(null);
       this.composerOpen.set(false);
-      this.showToast(
-        this.t(recurring ? 'toast.recurringAdded' : 'toast.transactionAdded'),
-      );
+
+      if (templateError) {
+        this.showToast(templateError, 'error');
+      } else {
+        this.showToast(
+          this.t(recurring ? 'toast.recurringAdded' : 'toast.transactionAdded'),
+        );
+      }
     } catch (error: unknown) {
       this.actionError.set(firebaseErrorMessage(error, this.language.current()));
     } finally {
@@ -793,6 +1047,9 @@ export class DashboardComponent {
     this.actionError.set('');
 
     if (this.expenseForm.pristine) {
+      // Nothing is typed yet. The field that had the focus when the form last closed was
+      // marked as touched on its way out, and would open with an error.
+      this.expenseForm.markAsUntouched();
       this.expenseForm.controls.occurredAt.setValue(this.today());
     }
 
@@ -808,6 +1065,122 @@ export class DashboardComponent {
       this.composerOpen.set(false);
       this.newCategoryTarget.set(null);
       this.newCategoryError.set('');
+    }
+  }
+
+  /** Fills in the new-transaction form from a template or a frequent transaction. */
+  applySuggestion(suggestion: ExpenseSuggestion): void {
+    const { description, amount, category, paymentMethod, currency } =
+      this.expenseForm.controls;
+    const previous = this.appliedSuggestion();
+    // An amount the user typed is theirs; one that a suggestion put there is replaced.
+    const replaceAmount =
+      amount.value === null ||
+      (previous !== null && previous.amount !== null && amount.value === previous.amount);
+    const suggestedAmount =
+      suggestion.amountCents === null ? null : suggestion.amountCents / 100;
+
+    description.setValue(suggestion.description);
+
+    if (this.allCategories.includes(suggestion.category)) {
+      category.setValue(suggestion.category);
+    }
+
+    if (suggestion.paymentMethod) {
+      paymentMethod.setValue(suggestion.paymentMethod);
+    }
+
+    if (this.currencies.includes(suggestion.currency)) {
+      currency.setValue(suggestion.currency);
+      // Dirty, so the base currency arriving from the saved limits does not overwrite it.
+      currency.markAsDirty();
+    }
+
+    if (replaceAmount) {
+      amount.setValue(suggestedAmount);
+    }
+
+    this.expenseForm.markAsDirty();
+    this.appliedSuggestion.set({
+      key: suggestion.key,
+      amount: replaceAmount ? suggestedAmount : null,
+    });
+
+    if (amount.value === null) {
+      // The amount is the one thing left to enter. Leaving it for the suggestion marked it
+      // as touched, and it gets no error before it is typed.
+      amount.markAsUntouched();
+      document.getElementById('amount')?.focus();
+    }
+  }
+
+  /** Saves a frequent transaction from the history as a template. */
+  async pinSuggestion(suggestion: ExpenseSuggestion): Promise<void> {
+    await this.saveTemplates(
+      upsertTransactionTemplate(this.templates(), {
+        id: newLocalId(),
+        description: suggestion.description,
+        amountCents: suggestion.amountCents,
+        category: suggestion.category,
+        transactionType: suggestion.transactionType,
+        paymentMethod: suggestion.paymentMethod,
+        currency: suggestion.currency,
+      }),
+      this.t('toast.templateSaved'),
+    );
+  }
+
+  async removeTemplate(template: TransactionTemplate): Promise<void> {
+    await this.saveTemplates(
+      this.templates().filter((item) => item.id !== template.id),
+      this.t('toast.templateRemoved'),
+    );
+  }
+
+  private async saveTemplates(
+    templates: readonly TransactionTemplate[],
+    successMessage: string,
+  ): Promise<void> {
+    const user = this.authService.currentUser;
+
+    if (!user || this.isSavingTemplates()) {
+      return;
+    }
+
+    this.isSavingTemplates.set(true);
+
+    try {
+      await this.templateService.saveTemplates(user.uid, templates);
+      this.showToast(successMessage);
+    } catch (error: unknown) {
+      this.showToast(firebaseErrorMessage(error, this.language.current()), 'error');
+    } finally {
+      this.isSavingTemplates.set(false);
+    }
+  }
+
+  /**
+   * Saves the transaction that was just added as a template, replacing the one saved for the
+   * same description. Returns what to tell the user when that fails.
+   */
+  private async keepAsTemplate(userId: string, draft: ExpenseDraft): Promise<string> {
+    try {
+      await this.templateService.saveTemplates(
+        userId,
+        upsertTransactionTemplate(this.templates(), {
+          id: newLocalId(),
+          description: draft.description,
+          amountCents: draft.amountCents,
+          category: draft.category,
+          transactionType: draft.transactionType,
+          paymentMethod: draft.paymentMethod,
+          currency: draft.currency,
+        }),
+      );
+
+      return '';
+    } catch {
+      return this.t('toast.templateNotSaved');
     }
   }
 
@@ -835,8 +1208,10 @@ export class DashboardComponent {
     });
   }
 
-  initials(user: { displayName: string | null; email: string | null }): string {
-    return userInitials(user.displayName, user.email);
+  initials(user: AppUser): string {
+    return user.isGuest
+      ? userInitials(this.t('guest.name'), null)
+      : userInitials(user.displayName, user.email);
   }
 
   setLanguage(language: AppLanguage): void {
@@ -860,6 +1235,7 @@ export class DashboardComponent {
       dailyLimit,
       monthlyLimit,
       excludeIncome,
+      rolloverEnabled,
       emailAlertsEnabled,
       alertThreshold50,
       alertThreshold80,
@@ -877,23 +1253,400 @@ export class DashboardComponent {
     this.limitSuccess.set('');
 
     try {
+      const monthlyLimitCents =
+        monthlyLimit === null ? null : eurosToCents(monthlyLimit);
+      const rollover = nextRolloverState(
+        this.currentLimits(),
+        {
+          rolloverEnabled,
+          monthlyLimitCents,
+          baseCurrency: baseCurrency || 'EUR',
+          excludeIncome,
+        },
+        this.currentExpenses(),
+        this.currentRates(),
+      );
+
       await this.spendingLimitService.saveLimits(user.uid, {
         showOnDashboard: showOnDashboard ?? false,
         dailyLimitCents:
           dailyLimit === null ? null : eurosToCents(dailyLimit),
-        monthlyLimitCents:
-          monthlyLimit === null ? null : eurosToCents(monthlyLimit),
+        monthlyLimitCents,
         excludeIncome: excludeIncome ?? true,
-        emailAlertsEnabled: emailAlertsEnabled ?? false,
+        // The alerts are sent to the account's email address, which a guest does not have.
+        emailAlertsEnabled: !user.isGuest && (emailAlertsEnabled ?? false),
         alertThresholds,
         baseCurrency: baseCurrency || 'EUR',
+        ...rollover,
       });
+      // Rollover is switched off again when there is no monthly limit to carry over.
+      this.spendingLimitForm.controls.rolloverEnabled.setValue(
+        rollover.rolloverEnabled,
+        { emitEvent: false },
+      );
       this.spendingLimitForm.markAsPristine();
       this.limitSuccess.set(this.t('limits.saved'));
     } catch (error: unknown) {
       this.limitError.set(firebaseErrorMessage(error, this.language.current()));
     } finally {
       this.isSavingLimits.set(false);
+    }
+  }
+
+  /** What the limits form says under the rollover switch about the current month. */
+  rolloverNote(limits: SpendingLimits, status: SpendingLimitStatus | null): string {
+    const { rolloverEnabled, monthlyLimit } = this.spendingLimitForm.getRawValue();
+
+    if (!rolloverEnabled) {
+      return '';
+    }
+
+    if (monthlyLimit === null) {
+      return this.t('limits.rolloverNeedsMonthly');
+    }
+
+    if (!limits.rolloverEnabled || !limits.rolloverStartMonth || !status) {
+      // Switched on in the form but not saved yet.
+      return '';
+    }
+
+    if (status.carryCents === 0 && limits.rolloverStartMonth === monthKey(new Date())) {
+      const [year, month] = limits.rolloverStartMonth.split('-').map(Number);
+
+      return this.t('limits.rolloverStarting', {
+        month: new Intl.DateTimeFormat(this.language.locale(), {
+          month: 'long',
+          year: 'numeric',
+        }).format(new Date(year, month - 1, 1)),
+      });
+    }
+
+    const currency = limits.baseCurrency || 'EUR';
+
+    return this.t(
+      status.carryCents < 0 ? 'limits.rolloverDeficit' : 'limits.rolloverSurplus',
+      {
+        base: this.money(status.baseLimitCents, currency),
+        carry: this.money(Math.abs(status.carryCents), currency),
+        total: this.money(status.limitCents, currency),
+      },
+    );
+  }
+
+  openPiggyBanks(view: PiggyBankDialogView = { kind: 'list' }): void {
+    this.piggyBankError.set('');
+    this.piggyBankView.set(view);
+    this.piggyBanksOpen.set(true);
+  }
+
+  closePiggyBanks(): void {
+    if (!this.isSavingPiggyBank()) {
+      this.piggyBanksOpen.set(false);
+      this.piggyBankError.set('');
+    }
+  }
+
+  /** Escape leaves a form of the piggy banks dialog first, then the dialog. */
+  private dismissPiggyBanks(): void {
+    if (this.isSavingPiggyBank()) {
+      return;
+    }
+
+    if (this.piggyBankView().kind === 'list') {
+      this.closePiggyBanks();
+    } else {
+      this.piggyBankError.set('');
+      this.piggyBankView.set({ kind: 'list' });
+    }
+  }
+
+  async createPiggyBank(draft: PiggyBankDraft): Promise<void> {
+    await this.runPiggyBankAction(
+      (userId) => this.piggyBankService.addPiggyBank(userId, draft),
+      this.t('toast.piggyCreated'),
+    );
+  }
+
+  async updatePiggyBank({ bank, changes }: PiggyBankUpdateRequest): Promise<void> {
+    await this.runPiggyBankAction(
+      (userId) => this.piggyBankService.updatePiggyBank(userId, bank.id, changes),
+      this.t('toast.piggyUpdated'),
+    );
+  }
+
+  async deletePiggyBank(bank: PiggyBank): Promise<void> {
+    const holdsMoney =
+      bank.savedCents > 0
+        ? this.t('piggy.deleteHoldsMoney', {
+            amount: this.money(bank.savedCents, bank.currency),
+          })
+        : '';
+    const confirmed = await this.confirm({
+      title: this.t('piggy.deleteTitle'),
+      message: `${this.t('piggy.deleteMessage', { name: bank.name })}${holdsMoney}`,
+      confirmLabel: this.t('common.delete'),
+    });
+
+    if (confirmed) {
+      await this.runPiggyBankAction(
+        (userId) => this.piggyBankService.deletePiggyBank(userId, bank.id),
+        this.t('toast.piggyDeleted'),
+      );
+    }
+  }
+
+  /** Records a deposit or a withdrawal, with a matching transaction when one was asked for. */
+  async movePiggyBank(request: PiggyBankMoveRequest): Promise<void> {
+    const { bank, amountCents, date, paymentMethod } = request;
+    const isDeposit = amountCents > 0;
+    // Money put aside leaves the balance as an expense and comes back as income.
+    const transaction: ExpenseDraft | null = paymentMethod
+      ? {
+          description: this.t('piggy.transactionDescription', { name: bank.name }),
+          amountCents: Math.abs(amountCents),
+          category: SAVINGS_CATEGORY,
+          transactionType: isDeposit ? 'expense' : 'income',
+          paymentMethod,
+          currency: bank.currency,
+          occurredAt: this.expenseService.dateToTimestamp(date),
+        }
+      : null;
+
+    await this.runPiggyBankAction(
+      (userId) =>
+        this.piggyBankService.recordMovement(
+          userId,
+          bank.id,
+          { amountCents, date, linked: transaction !== null },
+          transaction,
+        ),
+      this.t(isDeposit ? 'toast.piggyDeposit' : 'toast.piggyWithdraw', {
+        amount: this.money(Math.abs(amountCents), bank.currency),
+        name: bank.name,
+      }),
+    );
+  }
+
+  /** Runs one change to the piggy banks and returns the dialog to its list. */
+  private async runPiggyBankAction(
+    action: (userId: string) => Promise<void>,
+    successMessage: string,
+  ): Promise<void> {
+    const user = this.authService.currentUser;
+
+    if (!user || this.isSavingPiggyBank()) {
+      return;
+    }
+
+    this.isSavingPiggyBank.set(true);
+    this.piggyBankError.set('');
+
+    try {
+      await action(user.uid);
+      this.piggyBankView.set({ kind: 'list' });
+      this.showToast(successMessage);
+    } catch (error: unknown) {
+      this.piggyBankError.set(firebaseErrorMessage(error, this.language.current()));
+    } finally {
+      this.isSavingPiggyBank.set(false);
+    }
+  }
+
+  async exportBackup(): Promise<void> {
+    const user = this.authService.currentUser;
+
+    if (!user || this.isExportingBackup()) {
+      return;
+    }
+
+    this.isExportingBackup.set(true);
+
+    try {
+      const data = await this.backupService.exportData(user.uid);
+
+      this.downloadFile(
+        serializeBackup(data),
+        `expense-io-backup-${this.today()}.json`,
+        'application/json',
+      );
+      this.showToast(this.t('toast.backupExported'));
+    } catch (error: unknown) {
+      this.showToast(firebaseErrorMessage(error, this.language.current()), 'error');
+    } finally {
+      this.isExportingBackup.set(false);
+    }
+  }
+
+  selectBackupFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+
+    if (!file) {
+      return;
+    }
+
+    if (file.size <= 0 || file.size > MAX_BACKUP_FILE_BYTES) {
+      this.showToast(this.t('backup.errorSize'), 'error');
+      return;
+    }
+
+    void this.readBackupFile(file);
+  }
+
+  cancelBackupImport(): void {
+    if (!this.isImportingBackup()) {
+      this.backupImport.set(null);
+      this.backupImportError.set('');
+    }
+  }
+
+  async confirmBackupImport(): Promise<void> {
+    const user = this.authService.currentUser;
+    const review = this.backupImport();
+    const mode = this.backupImportMode();
+
+    if (!user || !review || this.isImportingBackup()) {
+      return;
+    }
+
+    this.isImportingBackup.set(true);
+    this.backupImportError.set('');
+
+    try {
+      const counts = await this.backupService.importData(user.uid, review.data, mode);
+      const added =
+        counts.expenses +
+        counts.recurringExpenses +
+        counts.piggyBanks +
+        counts.templates +
+        counts.customCategories;
+
+      this.backupImport.set(null);
+      this.expensePage.set(1);
+      this.showToast(
+        mode === 'replace'
+          ? this.t('toast.backupReplaced')
+          : added
+            ? this.t('toast.backupImported', { count: added })
+            : this.t('toast.backupNothingNew'),
+      );
+    } catch (error: unknown) {
+      this.backupImportError.set(
+        firebaseErrorMessage(error, this.language.current()),
+      );
+    } finally {
+      this.isImportingBackup.set(false);
+    }
+  }
+
+  private async readBackupFile(file: File): Promise<void> {
+    this.isReadingBackup.set(true);
+
+    try {
+      const result = parseBackupFile(await file.text());
+
+      if (!result.ok) {
+        this.showToast(this.t(BACKUP_FILE_ERRORS[result.error]), 'error');
+        return;
+      }
+
+      this.backupImportError.set('');
+      this.backupImportMode.set('merge');
+      this.backupImport.set({
+        fileName: file.name,
+        data: result.data,
+        exportedAt: result.exportedAt,
+        skipped: result.skipped,
+      });
+    } catch {
+      this.showToast(this.t('backup.errorRead'), 'error');
+    } finally {
+      this.isReadingBackup.set(false);
+    }
+  }
+
+  /** Moves what was saved without an account into the signed-in account. */
+  async migrateLocalData(): Promise<void> {
+    const user = this.authService.currentUser;
+
+    if (!user || user.isGuest || this.isMigratingLocalData()) {
+      return;
+    }
+
+    this.isMigratingLocalData.set(true);
+
+    try {
+      await this.backupService.importData(
+        user.uid,
+        this.localData.snapshot(),
+        'merge',
+      );
+      // Only once the account holds a copy is the one in this browser removed.
+      await this.accountService.deleteUserData(LOCAL_USER_ID);
+      forgetMigrationDismissed();
+      this.expensePage.set(1);
+      this.showToast(this.t('toast.migrated'));
+    } catch (error: unknown) {
+      this.showToast(firebaseErrorMessage(error, this.language.current()), 'error');
+    } finally {
+      this.isMigratingLocalData.set(false);
+    }
+  }
+
+  /** Deletes what was saved without an account, leaving the signed-in account as it is. */
+  async discardLocalData(): Promise<void> {
+    const confirmed = await this.confirm({
+      title: this.t('migrate.discardTitle'),
+      message: this.t('migrate.discardMessage'),
+      confirmLabel: this.t('common.delete'),
+    });
+
+    if (!confirmed || this.isMigratingLocalData()) {
+      return;
+    }
+
+    await this.accountService.deleteUserData(LOCAL_USER_ID);
+    forgetMigrationDismissed();
+    this.showToast(this.t('toast.localDataDeleted'));
+  }
+
+  /** Deletes everything a guest saved in this browser and leaves guest mode. */
+  async confirmDeleteLocalData(): Promise<void> {
+    const user = this.authService.currentUser;
+
+    if (!user?.isGuest) {
+      return;
+    }
+
+    const confirmed = await this.confirm({
+      title: this.t('guest.deleteConfirmTitle'),
+      message: this.t('guest.deleteConfirmMessage'),
+      confirmLabel: this.t('guest.deleteData'),
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    await this.accountService.deleteUserData(user.uid);
+    this.authService.endGuestSession();
+    await this.router.navigateByUrl('/auth');
+  }
+
+  private async offerLocalDataMigration(): Promise<void> {
+    const confirmed = await this.confirm({
+      title: this.t('migrate.title'),
+      message: this.t('migrate.message', { count: this.localTransactionCount() }),
+      confirmLabel: this.t('migrate.confirm'),
+      cancelLabel: this.t('migrate.later'),
+      tone: 'neutral',
+    });
+
+    if (confirmed) {
+      await this.migrateLocalData();
+    } else {
+      rememberMigrationDismissed();
     }
   }
 
@@ -1860,12 +2613,17 @@ export class DashboardComponent {
       (type) => this.transactionTypeLabel(type),
       (method) => this.paymentMethodLabel(method),
     );
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+
+    this.downloadFile(csv, `expense-io-${this.today()}.csv`, 'text/csv');
+  }
+
+  private downloadFile(content: string, fileName: string, mimeType: string): void {
+    const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
 
     link.href = url;
-    link.download = `expense-io-${this.today()}.csv`;
+    link.download = fileName;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url));
   }
@@ -2008,24 +2766,7 @@ export class DashboardComponent {
   }
 
   currencySymbol(code: string): string {
-    switch (code) {
-      case 'EUR':
-        return '€';
-      case 'USD':
-        return '$';
-      case 'GBP':
-        return '£';
-      case 'CHF':
-        return 'CHF';
-      case 'JPY':
-        return '¥';
-      case 'CAD':
-        return 'C$';
-      case 'AUD':
-        return 'A$';
-      default:
-        return code || '€';
-    }
+    return currencySymbol(code);
   }
 
   categoryLabel(category: ExpenseCategory | 'All'): string {
@@ -2071,6 +2812,10 @@ export class DashboardComponent {
       this.cancelEditExpense();
     } else if (this.statementImportOpen()) {
       this.cancelStatementImport();
+    } else if (this.backupImport()) {
+      this.cancelBackupImport();
+    } else if (this.piggyBanksOpen()) {
+      this.dismissPiggyBanks();
     } else if (this.selectedChartPoint()) {
       this.closeChartPointTransactions();
     } else if (this.selectedBreakdownCategory()) {
@@ -2148,6 +2893,7 @@ export class DashboardComponent {
             ? null
             : limits.monthlyLimitCents / 100,
         excludeIncome: limits.excludeIncome,
+        rolloverEnabled: limits.rolloverEnabled,
         emailAlertsEnabled: limits.emailAlertsEnabled || false,
         alertThreshold50: (limits.alertThresholds || []).includes(50),
         alertThreshold80: (limits.alertThresholds || []).includes(80),
@@ -2677,6 +3423,30 @@ function viewPathSegments(view: DashboardView): string[] {
   const path = dashboardViewPath(view);
 
   return path ? [path] : [];
+}
+
+function migrationWasDismissed(): boolean {
+  try {
+    return window.localStorage.getItem(MIGRATION_DISMISSED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberMigrationDismissed(): void {
+  try {
+    window.localStorage.setItem(MIGRATION_DISMISSED_STORAGE_KEY, '1');
+  } catch {
+    // The offer is simply made again after the next sign-in.
+  }
+}
+
+function forgetMigrationDismissed(): void {
+  try {
+    window.localStorage.removeItem(MIGRATION_DISMISSED_STORAGE_KEY);
+  } catch {
+    // Nothing was stored.
+  }
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {

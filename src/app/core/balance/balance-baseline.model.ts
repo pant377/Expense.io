@@ -25,6 +25,33 @@ export const EMPTY_BALANCE_BASELINE: BalanceBaseline = {
   institution: null,
 };
 
+/** Reads a saved baseline, falling back to a safe default for every missing or invalid field. */
+export function normalizeBalanceBaseline(
+  data: Record<string, unknown>,
+): BalanceBaseline {
+  return {
+    amountCents:
+      typeof data['amountCents'] === 'number' ? data['amountCents'] : null,
+    currency: typeof data['currency'] === 'string' ? data['currency'] : 'EUR',
+    effectiveDate:
+      typeof data['effectiveDate'] === 'string' ? data['effectiveDate'] : '',
+    source: isBalanceBaselineSource(data['source']) ? data['source'] : 'manual',
+    institution: isBalanceInstitution(data['institution'])
+      ? data['institution']
+      : null,
+  };
+}
+
+/** Whether a baseline holds an amount and a date, so it can be saved and used. */
+export function isCompleteBalanceBaseline(baseline: BalanceBaseline): boolean {
+  return (
+    baseline.amountCents !== null &&
+    Number.isInteger(baseline.amountCents) &&
+    Math.abs(baseline.amountCents) <= 100_000_000_000 &&
+    isDateKey(baseline.effectiveDate)
+  );
+}
+
 export function buildEstimatedBalanceCents(
   expenses: Expense[],
   baseline: BalanceBaseline,
@@ -74,4 +101,18 @@ function timestampDateKey(date: Date): string | null {
 
 function isDateKey(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/u.test(value);
+}
+
+function isBalanceBaselineSource(value: unknown): value is BalanceBaselineSource {
+  return value === 'manual' || value === 'statement';
+}
+
+function isBalanceInstitution(value: unknown): value is BalanceInstitution {
+  return (
+    value === 'alpha' ||
+    value === 'ethniki' ||
+    value === 'eurobank' ||
+    value === 'piraeus' ||
+    value === 'unknown'
+  );
 }

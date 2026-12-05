@@ -228,6 +228,19 @@
         {{ isRegistering() ? t('auth.signIn') : t('auth.createOne') }}
       </button>
     </p>
+
+    <div class="guest-entry">
+      <button
+        class="btn btn-secondary btn-block"
+        type="button"
+        [disabled]="isSubmitting()"
+        (click)="continueAsGuest()"
+      >
+        <span>{{ t('auth.continueAsGuest') }}</span>
+        <app-icon name="arrow-right" />
+      </button>
+      <p class="guest-note">{{ t('auth.guestNote') }}</p>
+    </div>
   </section>
 
   <a class="link-btn about-link" routerLink="/about">

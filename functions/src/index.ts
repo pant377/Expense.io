@@ -1,6 +1,7 @@
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { defineJsonSecret } from 'firebase-functions/params';
 import * as admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import * as nodemailer from 'nodemailer';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -16,6 +17,12 @@ interface SpendingLimits {
   emailAlertsEnabled: boolean;
   alertThresholds: number[];
   baseCurrency?: string;
+  /** Carries what is left of the monthly limit, or what went over it, into the next month. */
+  rolloverEnabled?: boolean;
+  /** First month (`yyyy-mm`) whose result is carried forward. */
+  rolloverStartMonth?: string | null;
+  /** Amount already carried into `rolloverStartMonth`, in the base currency. */
+  rolloverCarryCents?: number;
   alertState?: {
     daily?: Record<string, number[]>;
     monthly?: Record<string, number[]>;
@@ -93,6 +100,25 @@ function convertCurrency(
   return Math.round(amountInEur * rateTo);
 }
 
+/** Months since year zero for a `yyyy-mm` key, or `null` when the key is not valid. */
+function monthNumber(key: string | null | undefined): number | null {
+  const match = typeof key === 'string' ? /^(\d{4})-(0[1-9]|1[0-2])$/.exec(key) : null;
+
+  return match ? Number(match[1]) * 12 + Number(match[2]) - 1 : null;
+}
+
+/**
+ * How much of a limit is used. Earlier overspending can leave a monthly limit at zero or
+ * below, and then any spending is already over it.
+ */
+function usedPercent(spentCents: number, limitCents: number): number {
+  if (limitCents > 0) {
+    return (spentCents / limitCents) * 100;
+  }
+
+  return spentCents > 0 ? 100 : 0;
+}
+
 function currencySymbol(code: string): string {
   switch (code) {
     case 'EUR':
@@ -130,6 +156,17 @@ export const checkSpendingLimits = onDocumentCreated(
 
     if (!expenseData) {
       console.log('No expense data found.');
+      return;
+    }
+
+    const occurredAt: Date = expenseData.occurredAt ? expenseData.occurredAt.toDate() : new Date();
+    const expenseMonth = occurredAt.getFullYear() * 12 + occurredAt.getMonth();
+    const now = new Date();
+
+    // A month that is over cannot be acted on any more. Importing a backup or a bank statement
+    // creates many such transactions at once, and none of them should read data or send mail.
+    if (expenseMonth < now.getFullYear() * 12 + now.getMonth()) {
+      console.log('The expense belongs to an earlier month; no limits to check.');
       return;
     }
 
@@ -205,19 +242,32 @@ export const checkSpendingLimits = onDocumentCreated(
       return;
     }
 
-    // 4. Query all expenses for the current month to calculate daily and monthly totals
-    const occurredAt = expenseData.occurredAt ? expenseData.occurredAt.toDate() : new Date();
+    // 4. Query the expenses of the month to calculate daily and monthly totals. With rollover
+    // the earlier months since it started are needed too: what they left over, or overspent,
+    // changes this month's limit.
     const startOfMonth = new Date(occurredAt.getFullYear(), occurredAt.getMonth(), 1);
     const endOfMonth = new Date(occurredAt.getFullYear(), occurredAt.getMonth() + 1, 0, 23, 59, 59, 999);
+    const rolloverStart = monthNumber(limits.rolloverStartMonth);
+    const usesRollover =
+      limits.rolloverEnabled === true &&
+      rolloverStart !== null &&
+      typeof monthlyLimit === 'number' &&
+      monthlyLimit > 0;
+    const queryStart =
+      usesRollover && rolloverStart !== null && rolloverStart < expenseMonth
+        ? new Date(Math.floor(rolloverStart / 12), rolloverStart % 12, 1)
+        : startOfMonth;
 
     const expensesSnapshot = await db
       .collection(`users/${userId}/expenses`)
-      .where('occurredAt', '>=', admin.firestore.Timestamp.fromDate(startOfMonth))
-      .where('occurredAt', '<=', admin.firestore.Timestamp.fromDate(endOfMonth))
+      .where('occurredAt', '>=', Timestamp.fromDate(queryStart))
+      .where('occurredAt', '<=', Timestamp.fromDate(endOfMonth))
+      .select('amountCents', 'currency', 'transactionType', 'occurredAt')
       .get();
 
     let monthlySpentCents = 0;
     let dailySpentCents = 0;
+    const earlierSpentCents = new Map<number, number>();
 
     // Define daily range matching the day of the current expense
     const startOfDay = new Date(occurredAt.getFullYear(), occurredAt.getMonth(), occurredAt.getDate(), 0, 0, 0, 0);
@@ -237,6 +287,12 @@ export const checkSpendingLimits = onDocumentCreated(
           : limits.excludeIncome
             ? 0
             : -amountInBase;
+      const month = expDate.getFullYear() * 12 + expDate.getMonth();
+
+      if (month < expenseMonth) {
+        earlierSpentCents.set(month, (earlierSpentCents.get(month) ?? 0) + signedAmount);
+        return;
+      }
 
       monthlySpentCents += signedAmount;
 
@@ -248,6 +304,21 @@ export const checkSpendingLimits = onDocumentCreated(
     // Clean up negative values (which could occur if income exceeds expenses)
     monthlySpentCents = Math.max(monthlySpentCents, 0);
     dailySpentCents = Math.max(dailySpentCents, 0);
+
+    // The same sum the app shows: the saved starting amount plus, for every finished month
+    // since rollover started, the monthly limit minus what was spent.
+    let carryCents = 0;
+
+    if (usesRollover && rolloverStart !== null && typeof monthlyLimit === 'number') {
+      carryCents = Number.isInteger(limits.rolloverCarryCents) ? Number(limits.rolloverCarryCents) : 0;
+
+      for (let month = rolloverStart; month < expenseMonth; month += 1) {
+        carryCents += monthlyLimit - Math.max(earlierSpentCents.get(month) ?? 0, 0);
+      }
+    }
+
+    const effectiveMonthlyLimit =
+      typeof monthlyLimit === 'number' && monthlyLimit > 0 ? monthlyLimit + carryCents : null;
 
     // 5. Track alert states to avoid spamming the user
     const alertState = limits.alertState || {};
@@ -274,8 +345,8 @@ export const checkSpendingLimits = onDocumentCreated(
     }
 
     // Calculate Monthly Alert Thresholds
-    if (monthlyLimit && monthlyLimit > 0) {
-      const monthlyPercent = (monthlySpentCents / monthlyLimit) * 100;
+    if (effectiveMonthlyLimit !== null) {
+      const monthlyPercent = usedPercent(monthlySpentCents, effectiveMonthlyLimit);
       limits.alertThresholds.forEach((threshold) => {
         if (monthlyPercent >= threshold && !sentMonthlyAlerts.includes(threshold)) {
           newMonthlyAlerts.push(threshold);
@@ -302,13 +373,15 @@ export const checkSpendingLimits = onDocumentCreated(
         }
       : null;
 
-    const monthlyStatus = monthlyLimit
-      ? {
-          spent: monthlySpentCents / 100,
-          limit: monthlyLimit / 100,
-          percent: Math.round((monthlySpentCents / monthlyLimit) * 100),
-        }
-      : null;
+    const monthlyStatus =
+      effectiveMonthlyLimit !== null
+        ? {
+            spent: monthlySpentCents / 100,
+            limit: Math.max(effectiveMonthlyLimit, 0) / 100,
+            percent: Math.round(usedPercent(monthlySpentCents, effectiveMonthlyLimit)),
+            carry: carryCents / 100,
+          }
+        : null;
 
     // Determine platform URL
     const isEmulator = process.env.FUNCTIONS_EMULATOR === 'true';
@@ -411,7 +484,7 @@ function buildEmailTemplate(
   newDailyAlerts: number[],
   newMonthlyAlerts: number[],
   dailyStatus: { spent: number; limit: number; percent: number } | null,
-  monthlyStatus: { spent: number; limit: number; percent: number } | null,
+  monthlyStatus: { spent: number; limit: number; percent: number; carry: number } | null,
   platformUrl: string,
   baseCurrency: string
 ): string {
@@ -457,6 +530,16 @@ function buildEmailTemplate(
 
   if (newMonthlyAlerts.length > 0 && monthlyStatus) {
     const highestMonthly = Math.max(...newMonthlyAlerts);
+    const carryAmount = `${symbol}${Math.abs(monthlyStatus.carry).toFixed(2)}`;
+    const carryText =
+      monthlyStatus.carry > 0
+        ? `This month's limit includes ${carryAmount} carried over from earlier months.`
+        : monthlyStatus.carry < 0
+          ? `This month's limit is reduced by ${carryAmount} that was overspent in earlier months.`
+          : '';
+    const carryNote = carryText
+      ? `<p style="margin: 6px 0 0 0; font-size: 13px; color: #7f8c8d;">${carryText}</p>`
+      : '';
     const badgeColor = highestMonthly >= 99 ? dangerColor : highestMonthly >= 80 ? warningColor : brandColorTeal;
     alertsHtml += `
       <div style="border: 1px solid #edf1f3; border-radius: 16px; padding: 20px; background-color: #ffffff; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.02);">
@@ -467,6 +550,7 @@ function buildEmailTemplate(
         <p style="margin: 0; font-size: 15px; color: ${textColor};">
           You have spent <strong>${symbol}${monthlyStatus.spent.toFixed(2)}</strong> out of your monthly limit of <strong>${symbol}${monthlyStatus.limit.toFixed(2)}</strong>.
         </p>
+        ${carryNote}
         ${renderProgressBar(monthlyStatus.percent)}
         <div style="text-align: right; font-size: 13px; font-weight: 700; color: ${textColor};">
           Used: ${monthlyStatus.percent}% &middot; Remaining: ${symbol}${Math.max(monthlyStatus.limit - monthlyStatus.spent, 0).toFixed(2)}

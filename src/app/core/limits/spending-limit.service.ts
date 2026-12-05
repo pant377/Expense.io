@@ -5,19 +5,29 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { firestore } from '../firebase/firebase.client';
+import { LocalDataService } from '../local/local-data.service';
+import { isLocalUserId } from '../local/local-user';
 import {
   EMPTY_SPENDING_LIMITS,
   SpendingLimits,
+  normalizeSpendingLimits,
 } from './spending-limit.model';
 
 @Injectable({ providedIn: 'root' })
 export class SpendingLimitService {
   private readonly zone = inject(NgZone);
+  private readonly localData = inject(LocalDataService);
 
   watchLimits(userId: string): Observable<SpendingLimits> {
+    if (isLocalUserId(userId)) {
+      return this.localData
+        .select((data) => data.settings.spendingLimits)
+        .pipe(map((limits) => limits ?? { ...EMPTY_SPENDING_LIMITS }));
+    }
+
     const limitsReference = doc(
       firestore,
       `users/${userId}/settings/spending-limits`,
@@ -27,45 +37,13 @@ export class SpendingLimitService {
       onSnapshot(
         limitsReference,
         (snapshot) =>
-          this.zone.run(() => {
-            if (!snapshot.exists()) {
-              subscriber.next({ ...EMPTY_SPENDING_LIMITS });
-              return;
-            }
-
-            const data = snapshot.data();
-            subscriber.next({
-              showOnDashboard:
-                typeof data['showOnDashboard'] === 'boolean'
-                  ? data['showOnDashboard']
-                  : typeof data['dailyLimitCents'] === 'number' ||
-                    typeof data['monthlyLimitCents'] === 'number',
-              dailyLimitCents:
-                typeof data['dailyLimitCents'] === 'number'
-                  ? data['dailyLimitCents']
-                  : null,
-              monthlyLimitCents:
-                typeof data['monthlyLimitCents'] === 'number'
-                  ? data['monthlyLimitCents']
-                  : null,
-              excludeIncome:
-                typeof data['excludeIncome'] === 'boolean'
-                  ? data['excludeIncome']
-                  : true,
-              emailAlertsEnabled:
-                typeof data['emailAlertsEnabled'] === 'boolean'
-                  ? data['emailAlertsEnabled']
-                  : false,
-              alertThresholds:
-                Array.isArray(data['alertThresholds'])
-                  ? data['alertThresholds']
-                  : [],
-              baseCurrency:
-                typeof data['baseCurrency'] === 'string'
-                  ? data['baseCurrency']
-                  : 'EUR',
-            });
-          }),
+          this.zone.run(() =>
+            subscriber.next(
+              snapshot.exists()
+                ? normalizeSpendingLimits(snapshot.data())
+                : { ...EMPTY_SPENDING_LIMITS },
+            ),
+          ),
         (error) => this.zone.run(() => subscriber.error(error)),
         () => this.zone.run(() => subscriber.complete()),
       ),
@@ -73,6 +51,14 @@ export class SpendingLimitService {
   }
 
   async saveLimits(userId: string, limits: SpendingLimits): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.localData.write((data) => ({
+        ...data,
+        settings: { ...data.settings, spendingLimits: { ...limits } },
+      }));
+      return;
+    }
+
     const limitsReference = doc(
       firestore,
       `users/${userId}/settings/spending-limits`,

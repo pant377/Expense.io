@@ -94,7 +94,8 @@ function localDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function normalizeSearch(value: string): string {
+/** Lower-cases and strips accents, so text matches however it was typed. */
+export function normalizeSearch(value: string): string {
   return value
     .trim()
     .toLocaleLowerCase()

@@ -9,8 +9,17 @@ export const DEFAULT_EXCHANGE_RATES: Record<string, number> = {
   AUD: 1.62,
 };
 
+/** Every currency a transaction, a limit or a piggy bank can be kept in. */
+export const SUPPORTED_CURRENCIES: readonly string[] = Object.keys(
+  DEFAULT_EXCHANGE_RATES,
+);
+
+export function isSupportedCurrency(value: unknown): value is string {
+  return typeof value === 'string' && SUPPORTED_CURRENCIES.includes(value);
+}
+
 const BASE_CURRENCY = 'EUR';
-const QUOTE_CURRENCIES = Object.keys(DEFAULT_EXCHANGE_RATES).filter(
+const QUOTE_CURRENCIES = SUPPORTED_CURRENCIES.filter(
   (currency) => currency !== BASE_CURRENCY,
 );
 

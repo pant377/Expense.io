@@ -300,6 +300,19 @@ form > .btn {
   font-size: inherit;
 }
 
+/* Using the app without an account: the alternative to everything above it. */
+.guest-entry {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.guest-note {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .about-link {
   color: var(--text-muted);
 }
@@ -339,6 +352,30 @@ form > .btn {
 /* Shorter desktop windows drop the decorative preview so the panel never needs scrolling. */
 @media (max-height: 960px) and (min-width: 861px) {
   .preview {
+    display: none;
+  }
+}
+
+/* Laptop-height windows tighten the form panel, so both forms still fit without scrolling. */
+@media (max-height: 820px) and (min-width: 861px) {
+  .panel,
+  .auth-card {
+    gap: 1rem;
+  }
+
+  .panel {
+    padding-bottom: calc(1rem + var(--safe-bottom));
+  }
+
+  form {
+    gap: 0.75rem;
+  }
+
+  .auth-heading > h2 {
+    font-size: 1.75rem;
+  }
+
+  .auth-heading > p:last-child {
     display: none;
   }
 }

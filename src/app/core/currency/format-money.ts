@@ -20,3 +20,23 @@ export function formatMoney(
     digits,
   );
 }
+
+/** The short symbol shown next to an amount field of the given currency. */
+export function currencySymbol(code: string): string {
+  switch (code) {
+    case 'EUR':
+      return '€';
+    case 'USD':
+      return '$';
+    case 'GBP':
+      return '£';
+    case 'JPY':
+      return '¥';
+    case 'CAD':
+      return 'C$';
+    case 'AUD':
+      return 'A$';
+    default:
+      return code || '€';
+  }
+}

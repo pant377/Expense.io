@@ -9,9 +9,17 @@ import {
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
+import { backupToRecurringExpense } from '../backup/backup.model';
 import { firestore } from '../firebase/firebase.client';
+import { LocalDataService } from '../local/local-data.service';
+import { isLocalUserId, newLocalId } from '../local/local-user';
+import {
+  addLocalRecurringExpense,
+  setLocalRecurringExpenseActive,
+  syncLocalRecurringExpenses,
+} from './recurring-expense.local';
 import {
   RecurringExpenseDraft,
   RecurringExpenseSchedule,
@@ -23,8 +31,24 @@ import {
 @Injectable({ providedIn: 'root' })
 export class RecurringExpenseService {
   private readonly zone = inject(NgZone);
+  private readonly localData = inject(LocalDataService);
 
   watchSchedules(userId: string): Observable<RecurringExpenseSchedule[]> {
+    if (isLocalUserId(userId)) {
+      return this.localData
+        .select((data) => data.recurringExpenses)
+        .pipe(
+          map((schedules) =>
+            schedules
+              .map(backupToRecurringExpense)
+              .sort(
+                (left, right) =>
+                  right.createdAt.toMillis() - left.createdAt.toMillis(),
+              ),
+          ),
+        );
+    }
+
     const schedules = collection(
       firestore,
       `users/${userId}/recurring-expenses`,
@@ -60,6 +84,15 @@ export class RecurringExpenseService {
     userId: string,
     draft: RecurringExpenseDraft,
   ): Promise<void> {
+    if (isLocalUserId(userId)) {
+      const scheduleId = newLocalId();
+
+      await this.localData.write((data) =>
+        addLocalRecurringExpense(data, scheduleId, draft),
+      );
+      return;
+    }
+
     const scheduleReference = doc(
       collection(firestore, `users/${userId}/recurring-expenses`),
     );
@@ -101,6 +134,18 @@ export class RecurringExpenseService {
     schedules: RecurringExpenseSchedule[],
   ): Promise<void> {
     const today = endOfLocalDay(new Date());
+
+    if (isLocalUserId(userId)) {
+      if (
+        schedules.some(
+          (schedule) =>
+            schedule.active && schedule.nextOccurrenceAt.toDate() <= today,
+        )
+      ) {
+        await this.localData.write((data) => syncLocalRecurringExpenses(data));
+      }
+      return;
+    }
 
     for (const schedule of schedules) {
       if (!schedule.active || schedule.nextOccurrenceAt.toDate() > today) {
@@ -157,6 +202,13 @@ export class RecurringExpenseService {
     schedule: RecurringExpenseSchedule,
     active: boolean,
   ): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.localData.write((data) =>
+        setLocalRecurringExpenseActive(data, schedule.id, active),
+      );
+      return;
+    }
+
     const scheduleReference = doc(
       firestore,
       `users/${userId}/recurring-expenses/${schedule.id}`,
@@ -196,6 +248,16 @@ export class RecurringExpenseService {
   }
 
   async deleteSchedule(userId: string, scheduleId: string): Promise<void> {
+    if (isLocalUserId(userId)) {
+      await this.localData.write((data) => ({
+        ...data,
+        recurringExpenses: data.recurringExpenses.filter(
+          (schedule) => schedule.id !== scheduleId,
+        ),
+      }));
+      return;
+    }
+
     await deleteDoc(
       doc(firestore, `users/${userId}/recurring-expenses/${scheduleId}`),
     );

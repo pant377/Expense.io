@@ -1,0 +1,453 @@
+<div class="modal-backdrop" (click)="requestClose()">
+  <section
+    #dialog
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="piggy-dialog-title"
+    appDialogFocus
+    (click)="$event.stopPropagation()"
+  >
+    @let current = view();
+    @let bank = selectedBank();
+
+    @if (current.kind === 'create' || (current.kind === 'edit' && bank)) {
+      <header class="modal-header">
+        <div class="piggy-heading">
+          <button
+            class="icon-btn"
+            type="button"
+            [disabled]="busy()"
+            [attr.aria-label]="t('common.back')"
+            [attr.title]="t('common.back')"
+            (click)="showList()"
+          >
+            <app-icon name="chevron-left" />
+          </button>
+          <h2 id="piggy-dialog-title" class="modal-title">
+            {{ current.kind === 'create' ? t('piggy.new') : t('piggy.editTitle') }}
+          </h2>
+        </div>
+        <button
+          class="icon-btn"
+          type="button"
+          [attr.aria-label]="t('common.close')"
+          (click)="requestClose()"
+        >
+          <app-icon name="close" />
+        </button>
+      </header>
+
+      <form class="modal-form" [formGroup]="bankForm" (ngSubmit)="submitBank()">
+        <div class="modal-body">
+          <div
+            class="field"
+            [class.field-invalid]="
+              bankForm.controls.name.invalid && bankForm.controls.name.touched
+            "
+          >
+            <label for="piggy-name">{{ t('piggy.name') }}</label>
+            <input
+              id="piggy-name"
+              class="input"
+              type="text"
+              formControlName="name"
+              autocomplete="off"
+              data-autofocus
+              [attr.maxlength]="maxNameLength"
+              [placeholder]="t('piggy.namePlaceholder')"
+            >
+            @if (bankForm.controls.name.invalid && bankForm.controls.name.touched) {
+              <small class="field-error">{{ t('piggy.nameRequired') }}</small>
+            }
+          </div>
+
+          <div class="form-grid">
+            <div
+              class="field"
+              [class.field-invalid]="
+                bankForm.controls.target.invalid && bankForm.controls.target.touched
+              "
+            >
+              <label for="piggy-target">{{ t('piggy.target') }}</label>
+              <div class="input-box">
+                <span class="input-affix" aria-hidden="true">
+                  {{ symbol(bankForm.controls.currency.value) }}
+                </span>
+                <input
+                  id="piggy-target"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  formControlName="target"
+                  placeholder="0.00"
+                >
+              </div>
+              @if (bankForm.controls.target.invalid && bankForm.controls.target.touched) {
+                <small class="field-error">{{ t('piggy.targetInvalid') }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="piggy-currency">{{ t('expense.currency') }}</label>
+              <select id="piggy-currency" class="select" formControlName="currency">
+                @for (code of currencies(); track code) {
+                  <option [value]="code">{{ code }}</option>
+                }
+              </select>
+              @if (current.kind === 'create') {
+                <small class="field-hint">{{ t('piggy.currencyLocked') }}</small>
+              }
+            </div>
+          </div>
+
+          @if (current.kind === 'edit' && bank) {
+            <div class="piggy-history">
+              <h3>{{ t('piggy.history') }}</h3>
+              @if (latestMovements().length) {
+                <ul>
+                  @for (movement of latestMovements(); track $index) {
+                    <li>
+                      <span class="piggy-history-copy">
+                        <strong>{{ movementDate(movement) }}</strong>
+                        @if (movement.linked) {
+                          <small>{{ t('piggy.linked') }}</small>
+                        }
+                      </span>
+                      <span class="num" [class.text-positive]="movement.amountCents > 0">
+                        {{ movementAmount(movement, bank) }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="field-hint">{{ t('piggy.noMovements') }}</p>
+              }
+            </div>
+          }
+
+          @if (error()) {
+            <app-dismissible-message
+              [message]="error()"
+              [dismissLabel]="t('common.dismissMessage')"
+              (dismissed)="errorDismissed.emit()"
+            />
+          }
+        </div>
+
+        <footer class="modal-footer">
+          <button
+            class="btn btn-secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="showList()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="busy()">
+            {{
+              busy()
+                ? t('piggy.working')
+                : current.kind === 'create'
+                  ? t('piggy.create')
+                  : t('edit.save')
+            }}
+          </button>
+        </footer>
+      </form>
+    } @else if ((current.kind === 'deposit' || current.kind === 'withdraw') && bank) {
+      <header class="modal-header">
+        <div class="piggy-heading">
+          <button
+            class="icon-btn"
+            type="button"
+            [disabled]="busy()"
+            [attr.aria-label]="t('common.back')"
+            [attr.title]="t('common.back')"
+            (click)="showList()"
+          >
+            <app-icon name="chevron-left" />
+          </button>
+          <div class="piggy-heading-copy">
+            <h2 id="piggy-dialog-title" class="modal-title">
+              {{
+                t(current.kind === 'deposit' ? 'piggy.depositTitle' : 'piggy.withdrawTitle', {
+                  name: bank.name,
+                })
+              }}
+            </h2>
+            <p class="modal-description">
+              {{ t('piggy.available', { amount: money(bank.savedCents, bank.currency) }) }}
+            </p>
+          </div>
+        </div>
+        <button
+          class="icon-btn"
+          type="button"
+          [attr.aria-label]="t('common.close')"
+          (click)="requestClose()"
+        >
+          <app-icon name="close" />
+        </button>
+      </header>
+
+      <form class="modal-form" [formGroup]="movementForm" (ngSubmit)="submitMovement()">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div
+              class="field"
+              [class.field-invalid]="
+                (movementForm.controls.amount.invalid &&
+                  movementForm.controls.amount.touched) ||
+                exceedsSaved()
+              "
+            >
+              <label for="piggy-amount">{{ t('expense.amount') }}</label>
+              <div class="input-box">
+                <span class="input-affix" aria-hidden="true">{{ symbol(bank.currency) }}</span>
+                <input
+                  id="piggy-amount"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  formControlName="amount"
+                  placeholder="0.00"
+                  data-autofocus
+                >
+              </div>
+              @if (exceedsSaved()) {
+                <small class="field-error" role="alert">{{ t('piggy.insufficient') }}</small>
+              } @else if (
+                movementForm.controls.amount.invalid && movementForm.controls.amount.touched
+              ) {
+                <small class="field-error">{{ t('expense.amountRequired') }}</small>
+              }
+            </div>
+
+            <div class="field">
+              <label for="piggy-date">{{ t('expense.date') }}</label>
+              <input id="piggy-date" class="input" type="date" formControlName="date">
+            </div>
+          </div>
+
+          <div class="option-row option-stack">
+            <label class="switch-row">
+              <input class="sr-only" type="checkbox" formControlName="recordTransaction">
+              <span class="switch-copy">
+                <strong>{{ t('piggy.recordTransaction') }}</strong>
+                <small>
+                  {{
+                    current.kind === 'deposit'
+                      ? t('piggy.recordDepositDescription')
+                      : t('piggy.recordWithdrawDescription')
+                  }}
+                </small>
+              </span>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+
+            @if (movementForm.controls.recordTransaction.value) {
+              <div
+                class="field"
+                [class.field-invalid]="
+                  missingPaymentMethod() && movementForm.controls.paymentMethod.touched
+                "
+              >
+                <span id="piggy-payment-label" class="field-label">
+                  {{ t('expense.paymentMethod') }}
+                </span>
+                <div
+                  class="segmented segmented-block segmented-wrap"
+                  role="radiogroup"
+                  aria-labelledby="piggy-payment-label"
+                >
+                  @for (method of paymentMethods(); track method) {
+                    <label>
+                      <input
+                        class="sr-only"
+                        type="radio"
+                        formControlName="paymentMethod"
+                        [value]="method"
+                      >
+                      <span>{{ language.paymentMethod(method) }}</span>
+                    </label>
+                  }
+                </div>
+                @if (missingPaymentMethod() && movementForm.controls.paymentMethod.touched) {
+                  <small class="field-error">{{ t('expense.paymentMethodRequired') }}</small>
+                }
+              </div>
+            }
+          </div>
+
+          @if (error()) {
+            <app-dismissible-message
+              [message]="error()"
+              [dismissLabel]="t('common.dismissMessage')"
+              (dismissed)="errorDismissed.emit()"
+            />
+          }
+        </div>
+
+        <footer class="modal-footer">
+          <button
+            class="btn btn-secondary"
+            type="button"
+            [disabled]="busy()"
+            (click)="showList()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button class="btn btn-primary" type="submit" [disabled]="busy()">
+            {{
+              busy()
+                ? t('piggy.working')
+                : current.kind === 'deposit'
+                  ? t('piggy.deposit')
+                  : t('piggy.withdraw')
+            }}
+          </button>
+        </footer>
+      </form>
+    } @else {
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">{{ t('piggy.eyebrow') }}</p>
+          <h2 id="piggy-dialog-title" class="modal-title">{{ t('piggy.title') }}</h2>
+          <p class="modal-description">{{ t('piggy.description') }}</p>
+        </div>
+        <button
+          class="icon-btn"
+          type="button"
+          [attr.aria-label]="t('common.close')"
+          (click)="requestClose()"
+        >
+          <app-icon name="close" />
+        </button>
+      </header>
+
+      <div class="modal-body">
+        @if (error()) {
+          <app-dismissible-message
+            [message]="error()"
+            [dismissLabel]="t('common.dismissMessage')"
+            (dismissed)="errorDismissed.emit()"
+          />
+        }
+
+        @if (banks().length) {
+          <div class="piggy-summary">
+            <div>
+              <p class="stat-label">{{ t('piggy.totalSaved') }}</p>
+              <p class="piggy-total num">{{ money(totalSavedCents(), baseCurrency()) }}</p>
+            </div>
+            <button
+              class="btn btn-primary btn-sm"
+              type="button"
+              [disabled]="limitReached() || busy()"
+              (click)="openCreate()"
+            >
+              <app-icon name="plus" />
+              <span>{{ t('piggy.new') }}</span>
+            </button>
+          </div>
+
+          @if (limitReached()) {
+            <p class="field-hint">{{ t('piggy.limitReached', { count: maxBanks() }) }}</p>
+          }
+
+          <ul class="piggy-list">
+            @for (item of banks(); track item.id) {
+              @let percent = progress(item);
+              <li class="piggy-item">
+                <span class="icon-tile icon-tile-accent" aria-hidden="true">
+                  <app-icon name="piggy-bank" />
+                </span>
+                <div class="piggy-copy">
+                  <strong>{{ item.name }}</strong>
+                  <small [class.is-reached]="percent === 100">{{ goalLabel(item) }}</small>
+                </div>
+                <div class="piggy-amount">
+                  <strong class="num">{{ money(item.savedCents, item.currency) }}</strong>
+                  @if (item.targetCents !== null) {
+                    <small class="num">
+                      {{ t('home.limitOf', { amount: money(item.targetCents, item.currency) }) }}
+                    </small>
+                  }
+                </div>
+                @if (percent !== null) {
+                  <div
+                    class="progress piggy-progress"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="percent"
+                    [attr.aria-label]="item.name"
+                  >
+                    <span [style.width.%]="percent"></span>
+                  </div>
+                }
+                <div class="piggy-actions">
+                  <button
+                    class="btn btn-soft btn-sm"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="open('deposit', item)"
+                  >
+                    <app-icon name="plus" />
+                    <span>{{ t('piggy.deposit') }}</span>
+                  </button>
+                  <button
+                    class="btn btn-secondary btn-sm"
+                    type="button"
+                    [disabled]="busy() || item.savedCents <= 0"
+                    (click)="open('withdraw', item)"
+                  >
+                    <app-icon name="minus" />
+                    <span>{{ t('piggy.withdraw') }}</span>
+                  </button>
+                  <span class="piggy-actions-end">
+                    <button
+                      class="icon-btn icon-btn-sm"
+                      type="button"
+                      [disabled]="busy()"
+                      [attr.aria-label]="t('piggy.editAria', { name: item.name })"
+                      [attr.title]="t('common.edit')"
+                      (click)="open('edit', item)"
+                    >
+                      <app-icon name="edit" />
+                    </button>
+                    <button
+                      class="icon-btn icon-btn-sm icon-btn-danger"
+                      type="button"
+                      [disabled]="busy()"
+                      [attr.aria-label]="t('piggy.deleteAria', { name: item.name })"
+                      [attr.title]="t('common.delete')"
+                      (click)="remove.emit(item)"
+                    >
+                      <app-icon name="trash" />
+                    </button>
+                  </span>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state">
+            <span class="icon-tile icon-tile-lg icon-tile-accent" aria-hidden="true">
+              <app-icon name="piggy-bank" />
+            </span>
+            <h3>{{ t('piggy.emptyTitle') }}</h3>
+            <p>{{ t('piggy.emptyDescription') }}</p>
+            <button class="btn btn-primary" type="button" (click)="openCreate()">
+              <app-icon name="plus" />
+              <span>{{ t('piggy.create') }}</span>
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>

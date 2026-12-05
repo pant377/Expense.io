@@ -106,6 +106,12 @@ export class AuthComponent {
     }
   }
 
+  /** Opens the app without an account; everything it saves stays in this browser. */
+  async continueAsGuest(): Promise<void> {
+    this.authService.startGuestSession();
+    await this.navigateToDashboard();
+  }
+
   async resetPassword(): Promise<void> {
     const emailControl = this.form.controls.email;
     emailControl.markAsTouched();

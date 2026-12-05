@@ -29,6 +29,10 @@ import {
   SpendingLimitSummary,
   SpendingLimits,
 } from '../../../core/limits/spending-limit.model';
+import {
+  PiggyBank,
+  piggyBankProgressPercent,
+} from '../../../core/piggy-banks/piggy-bank.model';
 import { IconComponent } from '../../../core/ui/icon.component';
 import { DashboardView } from '../dashboard-view';
 import { TransactionRowComponent } from '../transaction-row/transaction-row.component';
@@ -50,6 +54,9 @@ export interface DashboardHomeData {
   overview: ExpenseAnalytics;
   recentExpenses: Expense[];
   upcomingSchedules: RecurringExpenseSchedule[];
+  piggyBanks: PiggyBank[];
+  /** Everything saved in the piggy banks, in the base currency. */
+  piggySavedCents: number;
 }
 
 interface LimitGauge {
@@ -57,6 +64,15 @@ interface LimitGauge {
   label: TranslationKey;
   status: SpendingLimitStatus | null;
 }
+
+interface PiggyBankPreview {
+  bank: PiggyBank;
+  /** Progress towards the goal, or `null` without a goal. */
+  percent: number | null;
+}
+
+/** The overview shows the first piggy banks; the rest are a tap away. */
+const PIGGY_BANK_PREVIEW_COUNT = 3;
 
 @Component({
   selector: 'app-dashboard-home',
@@ -82,6 +98,9 @@ export class DashboardHomeComponent {
   readonly remove = output<Expense>();
   readonly importPdf = output<void>();
   readonly manageRecurring = output<void>();
+  readonly managePiggyBanks = output<void>();
+  readonly newPiggyBank = output<void>();
+  readonly depositToPiggyBank = output<PiggyBank>();
   readonly editBalance = output<void>();
   readonly editLimits = output<void>();
 
@@ -126,6 +145,14 @@ export class DashboardHomeComponent {
   readonly baselineDate = computed(() =>
     formatDateKey(this.data().balanceBaseline.effectiveDate, this.language.locale()),
   );
+  readonly piggyBankPreview = computed<PiggyBankPreview[]>(() =>
+    this.data()
+      .piggyBanks.slice(0, PIGGY_BANK_PREVIEW_COUNT)
+      .map((bank) => ({ bank, percent: piggyBankProgressPercent(bank) })),
+  );
+  readonly hiddenPiggyBanks = computed(() =>
+    Math.max(this.data().piggyBanks.length - PIGGY_BANK_PREVIEW_COUNT, 0),
+  );
 
   t(key: TranslationKey, parameters: Record<string, string | number> = {}): string {
     return this.language.t(key, parameters);
@@ -133,6 +160,23 @@ export class DashboardHomeComponent {
 
   money(amountCents: number, digits = '1.2-2'): string {
     return formatMoney(amountCents, this.currency(), this.language.locale(), digits);
+  }
+
+  /** A piggy bank keeps its own currency, which may differ from the base currency. */
+  piggyMoney(amountCents: number, bank: PiggyBank): string {
+    return formatMoney(amountCents, bank.currency, this.language.locale(), '1.2-2');
+  }
+
+  /** What rollover added to or took off this limit; empty when nothing was carried. */
+  carryNote(status: SpendingLimitStatus): string {
+    if (status.carryCents === 0) {
+      return '';
+    }
+
+    return this.t(
+      status.carryCents > 0 ? 'home.limitCarrySurplus' : 'home.limitCarryDeficit',
+      { amount: this.money(Math.abs(status.carryCents)) },
+    );
   }
 
   barPercent(amountCents: number): number {

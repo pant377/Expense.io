@@ -614,9 +614,31 @@
   white-space: nowrap;
 }
 
+/* Shown to someone who uses the app without an account. */
+.guest-notice {
+  margin-top: 1rem;
+}
+
+.guest-notice > app-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.1rem;
+}
+
+.guest-notice > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+}
+
+.guest-notice strong {
+  font-weight: 700;
+}
+
 .setting-rows {
   display: grid;
   gap: 0.25rem;
+  container-type: inline-size;
 }
 
 .setting-row,
@@ -673,28 +695,28 @@
   line-height: 1.4;
 }
 
-.form-grid {
+/* A setting that ends in a button. The button drops under the copy in a narrow card. */
+.setting-row-action {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.65rem 0.85rem;
 }
 
-.span-all {
-  grid-column: 1 / -1;
-}
-
-.form-actions {
+/* Several buttons never fit beside the copy, so they always go under it. */
+.setting-actions {
   display: flex;
-  justify-content: flex-end;
+  grid-column: 2;
+  grid-row: 2;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
-.option-row {
-  padding: 0.8rem 0.9rem;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+@container (max-width: 400px) {
+  .setting-row-action > .btn {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
 }
 
 .threshold-grid {
@@ -707,17 +729,6 @@
 .threshold-grid > .check {
   font-size: 0.8125rem;
   font-weight: 500;
-}
-
-.inline-form {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.inline-form > .input {
-  flex: 1 1 11rem;
 }
 
 .tag-list {
@@ -1401,20 +1412,8 @@
 }
 
 @media (max-width: 520px) {
-  .form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .form-actions > .btn {
-    flex: 1;
-  }
-
   .amount-input {
     font-size: 1.85rem;
-  }
-
-  .inline-form > .btn {
-    flex: 1;
   }
 
   .profile > .btn,

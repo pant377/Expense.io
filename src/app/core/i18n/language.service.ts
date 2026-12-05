@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import {
+  EXPENSE_CATEGORIES,
   ExpenseCategory,
   PaymentMethod,
   TransactionType,
@@ -45,19 +46,9 @@ export class LanguageService {
   }
 
   category(category: ExpenseCategory | 'All'): string {
-    const isStandard = category === 'All' || [
-      'Food',
-      'Transport',
-      'Vehicle',
-      'Home',
-      'Health',
-      'Leisure',
-      'Subscriptions',
-      'FinancialExpenses',
-      'Investments',
-      'Gift',
-      'Other',
-    ].includes(category);
+    const isStandard =
+      category === 'All' ||
+      (EXPENSE_CATEGORIES as readonly string[]).includes(category);
 
     return isStandard ? this.t(`category.${category}` as TranslationKey) : category;
   }
