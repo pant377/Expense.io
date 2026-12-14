@@ -105,12 +105,12 @@ const EN_TRANSLATIONS = {
   'settings.darkModeOff': 'Off',
   'settings.dangerZone': 'Danger zone',
   'settings.deleteDescription':
-    'Permanently remove your account, transactions and receipt photos.',
+    'Permanently remove your account, transactions and settings.',
   'settings.deleteAccount': 'Delete account',
   'settings.deleteEyebrow': 'Permanent action',
   'settings.deleteTitle': 'Delete your account?',
   'settings.deleteWarning':
-    'This permanently deletes all transactions, piggy banks, receipt photos, spending limits, profile data and your sign-in account. This cannot be undone.',
+    'This permanently deletes all transactions, piggy banks, spending limits, profile data and your sign-in account. This cannot be undone.',
   'settings.typeDelete': 'Type DELETE to confirm',
   'settings.currentPassword': 'Current password',
   'settings.googleReauth':
@@ -123,8 +123,8 @@ const EN_TRANSLATIONS = {
   'settings.resetExpenses': 'Reset all expenses',
   'settings.resetting': 'Resetting...',
   'settings.resetDescription':
-    'Permanently delete all your recorded transactions and receipt photos.',
-  'settings.resetConfirmation': 'Are you sure you want to delete all your recorded expenses and receipt photos? This cannot be undone.',
+    'Permanently delete all your recorded transactions.',
+  'settings.resetConfirmation': 'Are you sure you want to delete all your recorded transactions? This cannot be undone.',
   'limits.title': 'Daily and monthly limits',
   'limits.description':
     'Set optional targets.',
@@ -143,13 +143,8 @@ const EN_TRANSLATIONS = {
   'limits.today': 'Today',
   'limits.thisMonth': 'This month',
   'limits.edit': 'Edit limits',
-  'limits.emailAlertsTitle': 'Email Alerts',
-  'limits.emailAlertsDescription': 'Receive notifications when you approach or reach your spending limits.',
-  'limits.alertThreshold50': 'Reach 50% of limit',
-  'limits.alertThreshold80': 'Reach 80% of limit',
-  'limits.alertThreshold99': 'Reach 99% of limit',
   'limits.baseCurrency': 'Base currency',
-  'limits.baseCurrencyDescription': 'Used for charts, limits and email alerts.',
+  'limits.baseCurrencyDescription': 'Used for charts and limits.',
   'expense.currency': 'Currency',
   'analytics.eyebrow': 'Spending analysis',
   'analytics.incomeEyebrow': 'Income analysis',
@@ -220,17 +215,6 @@ const EN_TRANSLATIONS = {
   'expense.transactionType': 'Transaction type',
   'expense.paymentMethod': 'Payment method',
   'expense.paymentMethodRequired': 'Select a payment method.',
-  'expense.photo': 'Receipt photo',
-  'expense.photoDescription': 'Optional JPEG, PNG or WebP up to 8 MB.',
-  'expense.photoAdd': 'Add photo',
-  'expense.photoReplace': 'Replace',
-  'expense.photoRemove': 'Remove photo',
-  'expense.photoReady': 'Ready to upload',
-  'expense.photoExisting': 'Saved with this transaction',
-  'expense.photoView': 'View photo',
-  'expense.photoViewAria': 'View receipt photo for {{description}}',
-  'expense.photoTypeError': 'Choose a JPEG, PNG or WebP image.',
-  'expense.photoSizeError': 'Choose a non-empty image up to 8 MB.',
   'expense.repeat': 'Repeat this transaction',
   'expense.repeatDescription':
     'Create future transactions automatically from this date.',
@@ -440,7 +424,6 @@ const EN_TRANSLATIONS = {
   'guest.bannerTitle': 'You are using Expense.io without an account',
   'guest.bannerDescription':
     'Everything is saved in this browser only, so clearing the browser data deletes it. Export a backup now and then, or create an account to keep it safe and use it on other devices.',
-  'guest.photosNeedAccount': 'Receipt photos and email alerts need an account.',
   'guest.deleteData': 'Delete local data',
   'guest.deleteDataDescription':
     'Removes everything saved in this browser and returns to the sign-in page.',
@@ -561,7 +544,7 @@ const EN_TRANSLATIONS = {
     'Download everything as a JSON file, or bring a backup back in.',
   'backup.export': 'Export to JSON',
   'backup.exportDescription':
-    'Transactions, recurring transactions, piggy banks, templates, categories and settings. Receipt photos are not included.',
+    'Transactions, recurring transactions, piggy banks, templates, categories and settings. Previously uploaded receipt photos are not included.',
   'backup.exporting': 'Exporting...',
   'backup.import': 'Import from JSON',
   'backup.importDescription': 'Bring in a file that was exported from Expense.io.',
@@ -708,12 +691,12 @@ const EL_TRANSLATIONS: Record<TranslationKey, string> = {
   'settings.darkModeOff': 'Ανενεργή',
   'settings.dangerZone': 'Επικίνδυνη ζώνη',
   'settings.deleteDescription':
-    'Διέγραψε οριστικά τον λογαριασμό, τις συναλλαγές και τις φωτογραφίες αποδείξεων.',
+    'Διέγραψε οριστικά τον λογαριασμό, τις συναλλαγές και τις ρυθμίσεις.',
   'settings.deleteAccount': 'Διαγραφή λογαριασμού',
   'settings.deleteEyebrow': 'Οριστική ενέργεια',
   'settings.deleteTitle': 'Να διαγραφεί ο λογαριασμός σου;',
   'settings.deleteWarning':
-    'Θα διαγραφούν οριστικά όλες οι συναλλαγές, οι κουμπαράδες, οι φωτογραφίες αποδείξεων, τα όρια, τα στοιχεία προφίλ και ο λογαριασμός σύνδεσης. Η ενέργεια δεν αναιρείται.',
+    'Θα διαγραφούν οριστικά όλες οι συναλλαγές, οι κουμπαράδες, τα όρια, τα στοιχεία προφίλ και ο λογαριασμός σύνδεσης. Η ενέργεια δεν αναιρείται.',
   'settings.typeDelete': 'Γράψε DELETE για επιβεβαίωση',
   'settings.currentPassword': 'Τρέχων κωδικός',
   'settings.googleReauth':
@@ -726,8 +709,8 @@ const EL_TRANSLATIONS: Record<TranslationKey, string> = {
   'settings.resetExpenses': 'Επαναφορά όλων των εξόδων',
   'settings.resetting': 'Επαναφορά...',
   'settings.resetDescription':
-    'Οριστική διαγραφή όλων των καταγεγραμμένων συναλλαγών και φωτογραφιών αποδείξεων.',
-  'settings.resetConfirmation': 'Είστε σίγουροι ότι θέλετε να διαγράψετε όλα τα καταγεγραμμένα έξοδα και τις φωτογραφίες αποδείξεων; Αυτή η ενέργεια δεν αναιρείται.',
+    'Οριστική διαγραφή όλων των καταγεγραμμένων συναλλαγών.',
+  'settings.resetConfirmation': 'Είστε σίγουροι ότι θέλετε να διαγράψετε όλες τις καταγεγραμμένες συναλλαγές; Αυτή η ενέργεια δεν αναιρείται.',
   'limits.title': 'Ημερήσια και μηνιαία όρια',
   'limits.description':
     'Όρισε προαιρετικούς στόχους εξόδων. Η καταχώρηση νέων εξόδων παραμένει πάντα διαθέσιμη.',
@@ -746,13 +729,8 @@ const EL_TRANSLATIONS: Record<TranslationKey, string> = {
   'limits.today': 'Σήμερα',
   'limits.thisMonth': 'Αυτόν τον μήνα',
   'limits.edit': 'Επεξεργασία ορίων',
-  'limits.emailAlertsTitle': 'Ειδοποιήσεις Email',
-  'limits.emailAlertsDescription': 'Λάβετε ειδοποιήσεις όταν πλησιάζετε ή ξεπερνάτε τα όρια εξόδων σας.',
-  'limits.alertThreshold50': 'Όταν φτάσω το 50% του ορίου',
-  'limits.alertThreshold80': 'Όταν φτάσω το 80% του ορίου',
-  'limits.alertThreshold99': 'Όταν φτάσω το 99% του ορίου',
   'limits.baseCurrency': 'Βασικό νόμισμα',
-  'limits.baseCurrencyDescription': 'Χρησιμοποιείται για διαγράμματα, όρια και ειδοποιήσεις.',
+  'limits.baseCurrencyDescription': 'Χρησιμοποιείται για διαγράμματα και όρια.',
   'expense.currency': 'Νόμισμα',
   'analytics.eyebrow': 'Ανάλυση εξόδων',
   'analytics.incomeEyebrow': 'Ανάλυση εσόδων',
@@ -825,17 +803,6 @@ const EL_TRANSLATIONS: Record<TranslationKey, string> = {
   'expense.transactionType': 'Τύπος συναλλαγής',
   'expense.paymentMethod': 'Τρόπος πληρωμής',
   'expense.paymentMethodRequired': 'Επίλεξε τρόπο πληρωμής.',
-  'expense.photo': 'Φωτογραφία απόδειξης',
-  'expense.photoDescription': 'Προαιρετικό JPEG, PNG ή WebP έως 8 MB.',
-  'expense.photoAdd': 'Προσθήκη φωτογραφίας',
-  'expense.photoReplace': 'Αντικατάσταση',
-  'expense.photoRemove': 'Αφαίρεση φωτογραφίας',
-  'expense.photoReady': 'Έτοιμη για μεταφόρτωση',
-  'expense.photoExisting': 'Αποθηκευμένη με αυτή τη συναλλαγή',
-  'expense.photoView': 'Προβολή φωτογραφίας',
-  'expense.photoViewAria': 'Προβολή απόδειξης για {{description}}',
-  'expense.photoTypeError': 'Επίλεξε εικόνα JPEG, PNG ή WebP.',
-  'expense.photoSizeError': 'Επίλεξε μη κενή εικόνα έως 8 MB.',
   'expense.repeat': 'Επανάληψη συναλλαγής',
   'expense.repeatDescription':
     'Δημιουργεί αυτόματα μελλοντικές συναλλαγές από αυτή την ημερομηνία.',
@@ -1046,8 +1013,6 @@ const EL_TRANSLATIONS: Record<TranslationKey, string> = {
   'guest.bannerTitle': 'Χρησιμοποιείς το Expense.io χωρίς λογαριασμό',
   'guest.bannerDescription':
     'Όλα αποθηκεύονται μόνο σε αυτόν τον browser, οπότε αν καθαρίσεις τα δεδομένα του θα χαθούν. Κάνε πού και πού εξαγωγή αντιγράφου ή φτιάξε λογαριασμό για να τα έχεις ασφαλή και σε άλλες συσκευές.',
-  'guest.photosNeedAccount':
-    'Οι φωτογραφίες αποδείξεων και οι ειδοποιήσεις email χρειάζονται λογαριασμό.',
   'guest.deleteData': 'Διαγραφή τοπικών δεδομένων',
   'guest.deleteDataDescription':
     'Διαγράφει όλα όσα έχουν αποθηκευτεί σε αυτόν τον browser και επιστρέφει στη σελίδα σύνδεσης.',
@@ -1169,7 +1134,7 @@ const EL_TRANSLATIONS: Record<TranslationKey, string> = {
     'Κατέβασε τα πάντα σε ένα αρχείο JSON ή φέρε πίσω ένα αντίγραφο ασφαλείας.',
   'backup.export': 'Εξαγωγή σε JSON',
   'backup.exportDescription':
-    'Συναλλαγές, επαναλαμβανόμενες συναλλαγές, κουμπαράδες, πρότυπα, κατηγορίες και ρυθμίσεις. Οι φωτογραφίες αποδείξεων δεν περιλαμβάνονται.',
+    'Συναλλαγές, επαναλαμβανόμενες συναλλαγές, κουμπαράδες, πρότυπα, κατηγορίες και ρυθμίσεις. Οι παλιές φωτογραφίες αποδείξεων δεν περιλαμβάνονται.',
   'backup.exporting': 'Εξαγωγή...',
   'backup.import': 'Εισαγωγή από JSON',
   'backup.importDescription': 'Φέρε ένα αρχείο που έχει εξαχθεί από το Expense.io.',

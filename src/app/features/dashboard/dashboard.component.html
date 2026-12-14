@@ -349,7 +349,6 @@
                           @for (expense of group.expenses; track expense.id) {
                             <app-transaction-row
                               [expense]="expense"
-                              [photoUrl]="expensePhotoUrl(expense)"
                               interactive
                               (edit)="openEditExpense(expense)"
                               (remove)="requestDelete(expense)"
@@ -1068,7 +1067,6 @@
                         <div>
                           <strong>{{ t('guest.bannerTitle') }}</strong>
                           <p>{{ t('guest.bannerDescription') }}</p>
-                          <p>{{ t('guest.photosNeedAccount') }}</p>
                         </div>
                       </div>
                     }
@@ -1552,55 +1550,6 @@
                         }
                       </div>
 
-                      @if (!vm.user.isGuest) {
-                        <label class="switch-row option-row span-all">
-                          <input
-                            class="sr-only"
-                            type="checkbox"
-                            formControlName="emailAlertsEnabled"
-                          >
-                          <span class="switch-copy">
-                            <strong>{{ t('limits.emailAlertsTitle') }}</strong>
-                            <small>{{ t('limits.emailAlertsDescription') }}</small>
-                          </span>
-                          <span class="switch" aria-hidden="true"></span>
-                        </label>
-                      }
-
-                      @if (
-                        !vm.user.isGuest && spendingLimitForm.controls.emailAlertsEnabled.value
-                      ) {
-                        <div class="threshold-grid span-all">
-                          <label class="check option-row">
-                            <input
-                              class="sr-only"
-                              type="checkbox"
-                              formControlName="alertThreshold50"
-                            >
-                            <span class="check-box" aria-hidden="true"></span>
-                            <span>{{ t('limits.alertThreshold50') }}</span>
-                          </label>
-                          <label class="check option-row">
-                            <input
-                              class="sr-only"
-                              type="checkbox"
-                              formControlName="alertThreshold80"
-                            >
-                            <span class="check-box" aria-hidden="true"></span>
-                            <span>{{ t('limits.alertThreshold80') }}</span>
-                          </label>
-                          <label class="check option-row">
-                            <input
-                              class="sr-only"
-                              type="checkbox"
-                              formControlName="alertThreshold99"
-                            >
-                            <span class="check-box" aria-hidden="true"></span>
-                            <span>{{ t('limits.alertThreshold99') }}</span>
-                          </label>
-                        </div>
-                      }
-
                       @if (spendingLimitForm.invalid && spendingLimitForm.touched) {
                         <p class="field-error span-all" role="alert">
                           {{ t('limits.invalid') }}
@@ -2047,7 +1996,6 @@
           ) {
             <app-transaction-row
               [expense]="expense"
-              [photoUrl]="expensePhotoUrl(expense)"
               showDate
             />
           } @empty {
@@ -2101,7 +2049,6 @@
           @for (expense of chartPointTransactions; track expense.id) {
             <app-transaction-row
               [expense]="expense"
-              [photoUrl]="expensePhotoUrl(expense)"
               showDate
             />
           } @empty {
@@ -2394,53 +2341,6 @@
               }
             </div>
           </div>
-
-          @if (!expenseForm.controls.recurring.value && !isGuest()) {
-            <div class="option-row action-row">
-              <span class="switch-copy">
-                <strong>{{ t('expense.photo') }}</strong>
-                <small>{{ t('expense.photoDescription') }}</small>
-              </span>
-              <input
-                id="expense-photo"
-                class="sr-only"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                (change)="selectExpensePhoto($event, 'create')"
-              >
-              <label class="btn btn-secondary btn-sm" for="expense-photo">
-                <app-icon name="camera" />
-                <span>
-                  {{ newExpensePhoto() ? t('expense.photoReplace') : t('expense.photoAdd') }}
-                </span>
-              </label>
-
-              @if (newExpensePhotoPreviewUrl(); as previewUrl) {
-                <div class="photo-preview">
-                  <img [src]="previewUrl" [alt]="newExpensePhoto()?.name ?? ''">
-                  <span>
-                    <strong>{{ newExpensePhoto()?.name }}</strong>
-                    <small>{{ t('expense.photoReady') }}</small>
-                  </span>
-                  <button
-                    class="icon-btn icon-btn-sm icon-btn-danger"
-                    type="button"
-                    [attr.aria-label]="t('expense.photoRemove')"
-                    (click)="clearNewExpensePhoto()"
-                  >
-                    <app-icon name="close" />
-                  </button>
-                </div>
-              }
-
-              @if (newExpensePhotoError(); as photoError) {
-                <small class="field-error" role="alert">
-                  {{ expensePhotoErrorMessage(photoError) }}
-                </small>
-              }
-            </div>
-          }
 
           <div class="option-row repeat-field">
             <label class="switch-row">
@@ -2743,75 +2643,6 @@
               }
             </div>
           </div>
-
-          @if (!isGuest()) {
-            <div class="option-row action-row">
-              <span class="switch-copy">
-                <strong>{{ t('expense.photo') }}</strong>
-                <small>{{ t('expense.photoDescription') }}</small>
-              </span>
-              <input
-                id="edit-expense-photo"
-                class="sr-only"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                (change)="selectExpensePhoto($event, 'edit')"
-              >
-              <label class="btn btn-secondary btn-sm" for="edit-expense-photo">
-                <app-icon name="camera" />
-                <span>
-                  {{
-                    editExpensePhoto() || (!editExpensePhotoRemoved() && expense.photoStoragePath)
-                      ? t('expense.photoReplace')
-                      : t('expense.photoAdd')
-                  }}
-                </span>
-              </label>
-
-              @if (editExpensePhotoPreviewUrl(); as previewUrl) {
-                <div class="photo-preview">
-                  <img [src]="previewUrl" [alt]="editExpensePhoto()?.name ?? ''">
-                  <span>
-                    <strong>{{ editExpensePhoto()?.name }}</strong>
-                    <small>{{ t('expense.photoReady') }}</small>
-                  </span>
-                  <button
-                    class="icon-btn icon-btn-sm icon-btn-danger"
-                    type="button"
-                    [attr.aria-label]="t('expense.photoRemove')"
-                    (click)="removeEditExpensePhoto()"
-                  >
-                    <app-icon name="close" />
-                  </button>
-                </div>
-              } @else if (!editExpensePhotoRemoved()) {
-                @if (expensePhotoUrl(expense); as existingPhotoUrl) {
-                  <div class="photo-preview">
-                    <img [src]="existingPhotoUrl" [alt]="expense.photoFileName ?? t('expense.photo')">
-                    <span>
-                      <strong>{{ expense.photoFileName }}</strong>
-                      <small>{{ t('expense.photoExisting') }}</small>
-                    </span>
-                    <button
-                      class="icon-btn icon-btn-sm icon-btn-danger"
-                      type="button"
-                      [attr.aria-label]="t('expense.photoRemove')"
-                      (click)="removeEditExpensePhoto()"
-                    >
-                      <app-icon name="close" />
-                    </button>
-                  </div>
-                }
-              }
-
-              @if (editExpensePhotoError(); as photoError) {
-                <small class="field-error" role="alert">
-                  {{ expensePhotoErrorMessage(photoError) }}
-                </small>
-              }
-            </div>
-          }
 
           @if (editError()) {
             <app-dismissible-message

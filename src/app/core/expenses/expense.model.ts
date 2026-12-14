@@ -1,9 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 
-import {
-  ExpensePhotoContentType,
-  isExpensePhotoContentType,
-} from './expense-photo';
+/** Legacy metadata still tolerated when reading older Firestore expense documents. */
+export type ExpensePhotoContentType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 export const EXPENSE_CATEGORIES = [
   'Food',
@@ -112,7 +110,7 @@ function normalizeExpensePhoto(data: Record<string, unknown>): Pick<
     photoStoragePath.length > 0 &&
     typeof photoFileName === 'string' &&
     photoFileName.length > 0 &&
-    isExpensePhotoContentType(photoContentType)
+    isLegacyExpensePhotoContentType(photoContentType)
   ) {
     return { photoStoragePath, photoFileName, photoContentType };
   }
@@ -122,6 +120,12 @@ function normalizeExpensePhoto(data: Record<string, unknown>): Pick<
     photoFileName: null,
     photoContentType: null,
   };
+}
+
+function isLegacyExpensePhotoContentType(
+  value: unknown,
+): value is ExpensePhotoContentType {
+  return value === 'image/jpeg' || value === 'image/png' || value === 'image/webp';
 }
 
 export function eurosToCents(value: number | string): number {

@@ -39,7 +39,6 @@ export class TransactionRowComponent {
   readonly language = inject(LanguageService);
 
   readonly expense = input.required<Expense>();
-  readonly photoUrl = input('');
   readonly interactive = input(false, { transform: booleanAttribute });
   readonly showDate = input(false, { transform: booleanAttribute });
 

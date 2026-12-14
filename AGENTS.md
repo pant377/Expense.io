@@ -34,7 +34,7 @@ npm ci
 ```
 
 For development against a real Firebase project, copy `.env.example` to `.env`, fill in
-all six `FIREBASE_*` values, and run:
+all five `FIREBASE_*` values, and run:
 
 ```bash
 npm start
@@ -67,11 +67,11 @@ npm run build:emulators
 - `npm test` uses `environment.emulator.ts` and does not require `.env`.
 - `npm run build` is a production build and generates Firebase config from `.env`.
 - `npm run build:emulators` is useful when no real Firebase config is available.
-- `npm run firebase:deploy` builds, verifies the production project ID, and deploys.
-- `npm run firebase:deploy:hosting` deploys the web app only. A change to `firestore.rules` or
-  `functions/` is not live until `npm run firebase:deploy` runs, and a web app that writes a
+- `npm run firebase:deploy` builds, verifies the production project ID, and deploys Firestore
+  rules/indexes plus Hosting.
+- `npm run firebase:deploy:hosting` deploys the web app only. A change to `firestore.rules` is not
+  live until `npm run firebase:deploy` runs, and a web app that writes a
   field or a path the deployed rules do not know gets `permission-denied`.
-- `npm --prefix functions run build` type-checks the Cloud Function.
 
 ## Repository Map
 
@@ -156,7 +156,7 @@ Every data service takes a user id and starts with `if (isLocalUserId(userId))`:
 it reads and writes `LocalDataService` instead of Firestore, usually through a pure helper
 (`recurring-expense.local.ts`, `piggy-bank.local.ts`). The rest of the app does not know the
 difference, so a feature that stores something new needs both branches, plus its place in
-`BackupData`. Receipt photos and email alerts need an account and are hidden for a guest.
+  `BackupData`.
 When an account signs in on a browser that still holds guest data, the dashboard offers to
 move it into the account; that is a merge import followed by clearing the local data.
 
@@ -193,13 +193,7 @@ move it into the account; that is a merge import followed by clearing the local 
 - `src/environments/firebase.generated.ts`: generated local file; never edit or commit it.
 - `firestore.rules`: authorization, allowed fields, types, and value constraints.
 - `firestore.indexes.json`: Firestore indexes.
-- `functions/src/index.ts`: the `checkSpendingLimits` Cloud Function, which emails an alert
-  when a new expense crosses a limit threshold. It repeats the limit and rollover arithmetic
-  of `core/limits`, so change both together. It skips expenses of an earlier month, which a
-  backup or statement import creates in bulk. It imports `Timestamp` from
-  `firebase-admin/firestore`: the Functions emulator hands out `admin.firestore` without its
-  static members, so `admin.firestore.Timestamp` is undefined there.
-- `firebase.json`: hosting and emulator configuration. Hosting serves the fingerprinted build
+- `firebase.json`: Firestore, Hosting, and emulator configuration. Hosting serves the fingerprinted build
   output (`*.js`, `*.css`, `media/**`) as immutable and everything else, including the HTML
   shell, with `no-cache`, so a deploy is visible on the next page load.
 - `scripts/generate-firebase-config.mjs`: creates `firebase.generated.ts` from `.env`.

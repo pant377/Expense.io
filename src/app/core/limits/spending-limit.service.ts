@@ -1,6 +1,7 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import {
   doc,
+  deleteField,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -66,6 +67,9 @@ export class SpendingLimitService {
 
     await setDoc(limitsReference, {
       ...limits,
+      emailAlertsEnabled: deleteField(),
+      alertThresholds: deleteField(),
+      alertState: deleteField(),
       updatedAt: serverTimestamp(),
     }, { merge: true });
   }

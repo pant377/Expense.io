@@ -6,8 +6,6 @@ export interface SpendingLimits {
   dailyLimitCents: number | null;
   monthlyLimitCents: number | null;
   excludeIncome: boolean;
-  emailAlertsEnabled: boolean;
-  alertThresholds: number[];
   baseCurrency: string;
   /** Carries what is left of the monthly limit, or what went over it, into the next month. */
   rolloverEnabled: boolean;
@@ -53,8 +51,6 @@ export const EMPTY_SPENDING_LIMITS: SpendingLimits = {
   dailyLimitCents: null,
   monthlyLimitCents: null,
   excludeIncome: true,
-  emailAlertsEnabled: false,
-  alertThresholds: [],
   baseCurrency: 'EUR',
   rolloverEnabled: false,
   rolloverStartMonth: null,
@@ -82,13 +78,6 @@ export function normalizeSpendingLimits(
     monthlyLimitCents,
     excludeIncome:
       typeof data['excludeIncome'] === 'boolean' ? data['excludeIncome'] : true,
-    emailAlertsEnabled: data['emailAlertsEnabled'] === true,
-    alertThresholds: Array.isArray(data['alertThresholds'])
-      ? data['alertThresholds'].filter(
-          (threshold): threshold is number =>
-            typeof threshold === 'number' && Number.isFinite(threshold),
-        )
-      : [],
     baseCurrency: isSupportedCurrency(data['baseCurrency'])
       ? data['baseCurrency']
       : 'EUR',

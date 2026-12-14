@@ -75,20 +75,6 @@ button.tx-body:focus-visible {
   padding-right: 0.35rem;
 }
 
-.tx-photo {
-  display: block;
-  margin-right: 0.2rem;
-  border-radius: 9px;
-}
-
-.tx-photo > img {
-  width: 34px;
-  height: 34px;
-  object-fit: cover;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
-
 /* Shortcuts stay out of the way until the row is hovered or focused. */
 .tx-action {
   width: 0;

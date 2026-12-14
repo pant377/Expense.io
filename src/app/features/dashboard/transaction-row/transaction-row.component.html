@@ -20,23 +20,6 @@
   </span>
 </ng-template>
 
-<ng-template #photo>
-  @if (photoUrl(); as url) {
-    <a
-      class="tx-photo"
-      [href]="url"
-      target="_blank"
-      rel="noopener"
-      [attr.title]="language.t('expense.photoView')"
-      [attr.aria-label]="
-        language.t('expense.photoViewAria', { description: expense().description })
-      "
-    >
-      <img [src]="url" alt="">
-    </a>
-  }
-</ng-template>
-
 @if (interactive()) {
   <button
     class="tx-body"
@@ -47,7 +30,6 @@
     <ng-container [ngTemplateOutlet]="content" />
   </button>
   <span class="tx-actions">
-    <ng-container [ngTemplateOutlet]="photo" />
     <button
       class="icon-btn icon-btn-sm tx-action"
       type="button"
@@ -70,8 +52,5 @@
 } @else {
   <span class="tx-body">
     <ng-container [ngTemplateOutlet]="content" />
-  </span>
-  <span class="tx-actions">
-    <ng-container [ngTemplateOutlet]="photo" />
   </span>
 }

@@ -21,7 +21,7 @@
     "firebase:emulators": "firebase emulators:start --project demo-expense-io",
     "firebase:seed-emulators": "node scripts/seed-emulator-demo.mjs",
     "firebase:deploy:hosting": "npm run build && npm run verify:production-build && firebase deploy --only hosting",
-    "firebase:deploy": "npm run build && npm run verify:production-build && firebase deploy"
+    "firebase:deploy": "npm run build && npm run verify:production-build && firebase deploy --only firestore,hosting"
   },
   "private": true,
   "dependencies": {

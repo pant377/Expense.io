@@ -109,15 +109,7 @@ import {
   buildExpenseList,
   hasExpenseListFilters,
 } from '../../core/expenses/expense-list';
-import {
-  ExpensePhotoUpdate,
-  ExpenseService,
-} from '../../core/expenses/expense.service';
-import {
-  ExpensePhotoService,
-  ExpensePhotoValidationError,
-  validateExpensePhoto,
-} from '../../core/expenses/expense-photo';
+import { ExpenseService } from '../../core/expenses/expense.service';
 import {
   RecurringExpenseSchedule,
   RecurringFrequency,
@@ -284,7 +276,6 @@ export class DashboardComponent {
   private readonly backupService = inject(BackupService);
   private readonly balanceBaselineService = inject(BalanceBaselineService);
   private readonly expenseService = inject(ExpenseService);
-  private readonly expensePhotoService = inject(ExpensePhotoService);
   private readonly recurringExpenseService = inject(RecurringExpenseService);
   private readonly spendingLimitService = inject(SpendingLimitService);
   private readonly analyticsPreferencesService = inject(
@@ -398,15 +389,6 @@ export class DashboardComponent {
   readonly breakdownView = signal<'bars' | 'pie'>('bars');
   readonly selectedBreakdownCategory = signal<ExpenseCategory | null>(null);
   readonly selectedChartPoint = signal<ChartPointSelection | null>(null);
-  readonly newExpensePhoto = signal<File | null>(null);
-  readonly newExpensePhotoPreviewUrl = signal('');
-  readonly newExpensePhotoError =
-    signal<ExpensePhotoValidationError | null>(null);
-  readonly editExpensePhoto = signal<File | null>(null);
-  readonly editExpensePhotoPreviewUrl = signal('');
-  readonly editExpensePhotoError =
-    signal<ExpensePhotoValidationError | null>(null);
-  readonly editExpensePhotoRemoved = signal(false);
   readonly maxPiggyBanks = MAX_PIGGY_BANKS;
   readonly piggyBanksOpen = signal(false);
   readonly piggyBankView = signal<PiggyBankDialogView>({ kind: 'list' });
@@ -440,9 +422,6 @@ export class DashboardComponent {
     ...DEFAULT_EXCHANGE_RATES,
   });
   private readonly currentExpenses = signal<Expense[]>([]);
-  private readonly expensePhotoUrls = signal<Record<string, string>>({});
-  private readonly photoUrlRequests = new Set<string>();
-  private activePhotoPaths = new Set<string>();
   private readonly maxStatementPdfBytes = 12 * 1024 * 1024;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private confirmationResolver: ((confirmed: boolean) => void) | null = null;
@@ -577,10 +556,6 @@ export class DashboardComponent {
     ],
     excludeIncome: [true],
     rolloverEnabled: [false],
-    emailAlertsEnabled: [false],
-    alertThreshold50: [false],
-    alertThreshold80: [false],
-    alertThreshold99: [false],
     baseCurrency: ['EUR', Validators.required],
   });
 
@@ -611,8 +586,6 @@ export class DashboardComponent {
     this.destroyRef.onDestroy(() => {
       this.clearToastTimer();
       this.confirmationResolver?.(false);
-      this.revokePreviewUrl(this.newExpensePhotoPreviewUrl());
-      this.revokePreviewUrl(this.editExpensePhotoPreviewUrl());
       document.body.classList.remove('modal-open');
     });
 
@@ -752,7 +725,6 @@ export class DashboardComponent {
         this.expenseService.watchExpenses(user.uid).pipe(
           tap((expenses) => {
             this.currentExpenses.set(expenses);
-            this.syncExpensePhotoUrls(expenses);
           }),
         ),
         limits$,
@@ -998,11 +970,7 @@ export class DashboardComponent {
           startDate: draft.occurredAt,
         });
       } else {
-        await this.expenseService.addExpense(
-          user.uid,
-          draft,
-          this.newExpensePhoto(),
-        );
+        await this.expenseService.addExpense(user.uid, draft);
       }
 
       // The transaction is saved either way; a template that could not be is reported.
@@ -1011,7 +979,6 @@ export class DashboardComponent {
         : '';
 
       this.expensePage.set(1);
-      this.clearNewExpensePhoto();
       this.rememberPaymentMethod(paymentMethod);
       this.expenseForm.reset({
         description: '',
@@ -1236,17 +1203,8 @@ export class DashboardComponent {
       monthlyLimit,
       excludeIncome,
       rolloverEnabled,
-      emailAlertsEnabled,
-      alertThreshold50,
-      alertThreshold80,
-      alertThreshold99,
       baseCurrency,
     } = this.spendingLimitForm.getRawValue();
-
-    const alertThresholds: number[] = [];
-    if (alertThreshold50) alertThresholds.push(50);
-    if (alertThreshold80) alertThresholds.push(80);
-    if (alertThreshold99) alertThresholds.push(99);
 
     this.isSavingLimits.set(true);
     this.limitError.set('');
@@ -1273,9 +1231,6 @@ export class DashboardComponent {
           dailyLimit === null ? null : eurosToCents(dailyLimit),
         monthlyLimitCents,
         excludeIncome: excludeIncome ?? true,
-        // The alerts are sent to the account's email address, which a guest does not have.
-        emailAlertsEnabled: !user.isGuest && (emailAlertsEnabled ?? false),
-        alertThresholds,
         baseCurrency: baseCurrency || 'EUR',
         ...rollover,
       });
@@ -1667,81 +1622,6 @@ export class DashboardComponent {
 
   paymentIcon(method: PaymentMethod): IconName {
     return method === 'cash' ? 'cash' : method === 'card' ? 'card' : 'bank';
-  }
-
-  selectExpensePhoto(event: Event, target: 'create' | 'edit'): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    input.value = '';
-
-    if (!file) {
-      return;
-    }
-
-    const validationError = validateExpensePhoto(file);
-
-    if (target === 'create') {
-      if (validationError) {
-        this.clearNewExpensePhoto();
-        this.newExpensePhotoError.set(validationError);
-        return;
-      }
-
-      this.newExpensePhotoError.set(null);
-      this.setNewExpensePhoto(file);
-      return;
-    }
-
-    if (validationError) {
-      this.clearEditExpensePhoto();
-      this.editExpensePhotoRemoved.set(false);
-      this.editExpensePhotoError.set(validationError);
-      return;
-    }
-
-    this.editExpensePhotoError.set(null);
-    this.setEditExpensePhoto(file);
-    this.editExpensePhotoRemoved.set(false);
-  }
-
-  clearNewExpensePhoto(): void {
-    this.revokePreviewUrl(this.newExpensePhotoPreviewUrl());
-    this.newExpensePhoto.set(null);
-    this.newExpensePhotoPreviewUrl.set('');
-    this.newExpensePhotoError.set(null);
-  }
-
-  clearEditExpensePhoto(): void {
-    this.revokePreviewUrl(this.editExpensePhotoPreviewUrl());
-    this.editExpensePhoto.set(null);
-    this.editExpensePhotoPreviewUrl.set('');
-    this.editExpensePhotoError.set(null);
-  }
-
-  removeEditExpensePhoto(): void {
-    this.clearEditExpensePhoto();
-    this.editExpensePhotoRemoved.set(true);
-  }
-
-  expensePhotoErrorMessage(error: ExpensePhotoValidationError): string {
-    return error === 'size'
-      ? this.t('expense.photoSizeError')
-      : this.t('expense.photoTypeError');
-  }
-
-  expensePhotoUrl(expense: Expense): string {
-    if (!expense.photoStoragePath) {
-      return '';
-    }
-
-    const baseUrl = this.expensePhotoUrls()[expense.photoStoragePath];
-
-    if (!baseUrl) {
-      return '';
-    }
-
-    const separator = baseUrl.includes('?') ? '&' : '?';
-    return `${baseUrl}${separator}v=${expense.updatedAt.toMillis()}`;
   }
 
   selectStatementPdf(event: Event): void {
@@ -2424,8 +2304,6 @@ export class DashboardComponent {
     this.editError.set('');
     this.newCategoryTarget.set(null);
     this.newCategoryError.set('');
-    this.clearEditExpensePhoto();
-    this.editExpensePhotoRemoved.set(false);
     this.expensePendingEdit.set(expense);
     this.editExpenseForm.reset({
       description: expense.description,
@@ -2440,8 +2318,6 @@ export class DashboardComponent {
 
   cancelEditExpense(): void {
     if (!this.isUpdatingExpense()) {
-      this.clearEditExpensePhoto();
-      this.editExpensePhotoRemoved.set(false);
       this.expensePendingEdit.set(null);
       this.editError.set('');
       this.newCategoryTarget.set(null);
@@ -2487,13 +2363,6 @@ export class DashboardComponent {
     this.editError.set('');
 
     try {
-      const replacementPhoto = this.editExpensePhoto();
-      const photoUpdate: ExpensePhotoUpdate = replacementPhoto
-        ? { action: 'replace', file: replacementPhoto }
-        : this.editExpensePhotoRemoved() && expense.photoStoragePath
-          ? { action: 'remove' }
-          : { action: 'keep' };
-
       await this.expenseService.updateExpense(
         user.uid,
         expense.id,
@@ -2506,17 +2375,7 @@ export class DashboardComponent {
           currency: currency || 'EUR',
           occurredAt: this.expenseService.dateToTimestamp(occurredAt),
         },
-        photoUpdate,
       );
-
-      if (photoUpdate.action === 'replace') {
-        this.refreshExpensePhotoUrl(
-          `users/${user.uid}/expenses/${expense.id}/receipt`,
-        );
-      }
-
-      this.clearEditExpensePhoto();
-      this.editExpensePhotoRemoved.set(false);
       this.expensePendingEdit.set(null);
       this.newCategoryTarget.set(null);
       this.showToast(this.t('toast.transactionUpdated'));
@@ -2652,11 +2511,7 @@ export class DashboardComponent {
     this.deleteError.set('');
 
     try {
-      await this.expenseService.deleteExpense(
-        user.uid,
-        expense.id,
-        expense.photoStoragePath,
-      );
+      await this.expenseService.deleteExpense(user.uid, expense.id);
       this.expensePendingDelete.set(null);
       this.showToast(this.t('toast.transactionDeleted'));
     } catch (error: unknown) {
@@ -2894,10 +2749,6 @@ export class DashboardComponent {
             : limits.monthlyLimitCents / 100,
         excludeIncome: limits.excludeIncome,
         rolloverEnabled: limits.rolloverEnabled,
-        emailAlertsEnabled: limits.emailAlertsEnabled || false,
-        alertThreshold50: (limits.alertThresholds || []).includes(50),
-        alertThreshold80: (limits.alertThresholds || []).includes(80),
-        alertThreshold99: (limits.alertThresholds || []).includes(99),
         baseCurrency: limits.baseCurrency || 'EUR',
       },
       { emitEvent: false },
@@ -2918,79 +2769,6 @@ export class DashboardComponent {
       },
       { emitEvent: false },
     );
-  }
-
-  private setNewExpensePhoto(file: File): void {
-    this.revokePreviewUrl(this.newExpensePhotoPreviewUrl());
-    this.newExpensePhoto.set(file);
-    this.newExpensePhotoPreviewUrl.set(URL.createObjectURL(file));
-  }
-
-  private setEditExpensePhoto(file: File): void {
-    this.revokePreviewUrl(this.editExpensePhotoPreviewUrl());
-    this.editExpensePhoto.set(file);
-    this.editExpensePhotoPreviewUrl.set(URL.createObjectURL(file));
-  }
-
-  private revokePreviewUrl(url: string): void {
-    if (url) {
-      URL.revokeObjectURL(url);
-    }
-  }
-
-  private syncExpensePhotoUrls(expenses: Expense[]): void {
-    this.activePhotoPaths = new Set(
-      expenses.flatMap((expense) =>
-        expense.photoStoragePath ? [expense.photoStoragePath] : [],
-      ),
-    );
-    this.expensePhotoUrls.update((urls) =>
-      Object.fromEntries(
-        Object.entries(urls).filter(([path]) =>
-          this.activePhotoPaths.has(path),
-        ),
-      ),
-    );
-
-    for (const storagePath of this.activePhotoPaths) {
-      if (
-        this.expensePhotoUrls()[storagePath] ||
-        this.photoUrlRequests.has(storagePath)
-      ) {
-        continue;
-      }
-
-      this.loadExpensePhotoUrl(storagePath);
-    }
-  }
-
-  private refreshExpensePhotoUrl(storagePath: string): void {
-    this.expensePhotoUrls.update((urls) =>
-      Object.fromEntries(
-        Object.entries(urls).filter(([path]) => path !== storagePath),
-      ),
-    );
-    this.loadExpensePhotoUrl(storagePath);
-  }
-
-  private loadExpensePhotoUrl(storagePath: string): void {
-    if (this.photoUrlRequests.has(storagePath)) {
-      return;
-    }
-
-    this.photoUrlRequests.add(storagePath);
-    void this.expensePhotoService
-      .downloadUrl(storagePath)
-      .then((url) => {
-        if (this.activePhotoPaths.has(storagePath)) {
-          this.expensePhotoUrls.update((urls) => ({
-            ...urls,
-            [storagePath]: url,
-          }));
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => this.photoUrlRequests.delete(storagePath));
   }
 
   private async readStatementPdf(file: File): Promise<void> {

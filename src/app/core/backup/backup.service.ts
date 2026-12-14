@@ -4,6 +4,7 @@ import {
   DocumentReference,
   WriteBatch,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -16,7 +17,6 @@ import {
   normalizeBalanceBaseline,
 } from '../balance/balance-baseline.model';
 import { parseAnalyticsFilters } from '../expenses/expense-analytics';
-import { ExpensePhotoService } from '../expenses/expense-photo';
 import { normalizeExpense } from '../expenses/expense.model';
 import { normalizeRecurringExpenseSchedule } from '../expenses/recurring-expense.model';
 import { normalizeTransactionTemplates } from '../expenses/transaction-template.model';
@@ -47,8 +47,6 @@ type BatchWrite = (batch: WriteBatch) => void;
 
 interface AccountData {
   data: BackupData;
-  /** Storage paths of the receipt photos, by transaction id. */
-  photoPaths: Map<string, string>;
 }
 
 /**
@@ -57,7 +55,6 @@ interface AccountData {
  */
 @Injectable({ providedIn: 'root' })
 export class BackupService {
-  private readonly expensePhotoService = inject(ExpensePhotoService);
   private readonly localData = inject(LocalDataService);
 
   async exportData(userId: string): Promise<BackupData> {
@@ -112,7 +109,6 @@ export class BackupService {
       getDoc(doc(firestore, `${root}/settings/analytics-preferences`)),
       getDoc(doc(firestore, `${root}/settings/transaction-templates`)),
     ]);
-    const photoPaths = new Map<string, string>();
     const baseline = balanceBaseline.exists()
       ? normalizeBalanceBaseline(balanceBaseline.data())
       : null;
@@ -120,18 +116,14 @@ export class BackupService {
 
     return {
       data: {
-        expenses: expenses.docs.map((expenseDocument) => {
-          const expense = normalizeExpense(
-            expenseDocument.id,
-            expenseDocument.data({ serverTimestamps: 'estimate' }),
-          );
-
-          if (expense.photoStoragePath) {
-            photoPaths.set(expense.id, expense.photoStoragePath);
-          }
-
-          return expenseToBackup(expense);
-        }),
+        expenses: expenses.docs.map((expenseDocument) =>
+          expenseToBackup(
+            normalizeExpense(
+              expenseDocument.id,
+              expenseDocument.data({ serverTimestamps: 'estimate' }),
+            ),
+          ),
+        ),
         recurringExpenses: recurringExpenses.docs.map((scheduleDocument) =>
           recurringExpenseToBackup(
             normalizeRecurringExpenseSchedule(
@@ -163,7 +155,6 @@ export class BackupService {
           analyticsPreferences: parseAnalyticsFilters(analyticsPreferences.data()),
         },
       },
-      photoPaths,
     };
   }
 
@@ -176,8 +167,6 @@ export class BackupService {
     const root = `users/${userId}`;
     const writes: BatchWrite[] = [];
     const removals: BatchWrite[] = [];
-    const removedPhotoPaths: string[] = [];
-
     const expenses = diffRecords(current.data.expenses, target.expenses);
     const recurringExpenses = diffRecords(
       current.data.recurringExpenses,
@@ -194,19 +183,13 @@ export class BackupService {
     for (const record of expenses.changed) {
       const reference = doc(firestore, `${root}/expenses/${record.id}`);
 
-      // An update keeps `createdAt`, which the rules do not allow to change, and the photo.
+      // An update keeps `createdAt`, which the rules do not allow to change.
       writes.push((batch) => batch.update(reference, changedExpenseDocument(record)));
     }
 
     for (const id of expenses.removedIds) {
       const reference = doc(firestore, `${root}/expenses/${id}`);
-      const photoPath = current.photoPaths.get(id);
-
       removals.push((batch) => batch.delete(reference));
-
-      if (photoPath) {
-        removedPhotoPaths.push(photoPath);
-      }
     }
 
     for (const record of recurringExpenses.added) {
@@ -250,11 +233,6 @@ export class BackupService {
     // Deleting comes last, so an import that fails halfway leaves more data, not less.
     await commitInBatches([...writes, ...removals]);
 
-    await Promise.all(
-      removedPhotoPaths.map((path) =>
-        this.expensePhotoService.delete(path).catch(() => undefined),
-      ),
-    );
   }
 
   private addSettingsWrites(
@@ -273,11 +251,17 @@ export class BackupService {
       const reference = settings('spending-limits');
 
       if (spendingLimits) {
-        // Merged, so the alert state the Cloud Function keeps in this document survives.
+        // Merge preserves settings introduced by newer app versions.
         writes.push((batch) =>
           batch.set(
             reference,
-            { ...spendingLimits, updatedAt: serverTimestamp() },
+            {
+              ...spendingLimits,
+              emailAlertsEnabled: deleteField(),
+              alertThresholds: deleteField(),
+              alertState: deleteField(),
+              updatedAt: serverTimestamp(),
+            },
             { merge: true },
           ),
         );

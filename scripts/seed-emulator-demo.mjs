@@ -332,8 +332,6 @@ async function main() {
       dailyLimitCents: 6000,
       monthlyLimitCents: 180000,
       excludeIncome: true,
-      emailAlertsEnabled: false,
-      alertThresholds: [],
       baseCurrency: 'EUR',
       updatedAt: now,
     },

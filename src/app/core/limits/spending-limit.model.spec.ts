@@ -152,8 +152,6 @@ describe('spending limits', () => {
       dailyLimitCents: 2000,
       monthlyLimitCents: 10000,
       excludeIncome: true,
-      emailAlertsEnabled: false,
-      alertThresholds: [80],
       baseCurrency: 'EUR',
     });
 

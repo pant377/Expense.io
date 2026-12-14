@@ -3,7 +3,6 @@ import {
   Timestamp,
   collection,
   deleteDoc,
-  deleteField,
   doc,
   onSnapshot,
   serverTimestamp,
@@ -18,24 +17,13 @@ import { firestore } from '../firebase/firebase.client';
 import { LocalDataService } from '../local/local-data.service';
 import { isLocalUserId, newLocalId } from '../local/local-user';
 import { Expense, ExpenseDraft, normalizeExpense } from './expense.model';
-import {
-  ExpensePhotoMetadata,
-  ExpensePhotoService,
-} from './expense-photo';
-
-export type ExpensePhotoUpdate =
-  | { action: 'keep' }
-  | { action: 'remove' }
-  | { action: 'replace'; file: File };
 
 /**
- * Transactions of an account in Firestore, or of a guest in local storage. Receipt photos
- * need an account, so they are ignored for a guest.
+ * Transactions of an account in Firestore, or of a guest in local storage.
  */
 @Injectable({ providedIn: 'root' })
 export class ExpenseService {
   private readonly zone = inject(NgZone);
-  private readonly expensePhotoService = inject(ExpensePhotoService);
   private readonly localData = inject(LocalDataService);
 
   watchExpenses(userId: string): Observable<Expense[]> {
@@ -67,11 +55,7 @@ export class ExpenseService {
     );
   }
 
-  async addExpense(
-    userId: string,
-    expense: ExpenseDraft,
-    photo: File | null = null,
-  ): Promise<void> {
+  async addExpense(userId: string, expense: ExpenseDraft): Promise<void> {
     if (isLocalUserId(userId)) {
       await this.localData.write((data) => ({
         ...data,
@@ -82,49 +66,20 @@ export class ExpenseService {
 
     const expenses = collection(firestore, `users/${userId}/expenses`);
     const expenseReference = doc(expenses);
-    let photoMetadata: ExpensePhotoMetadata | null = null;
-
-    try {
-      if (photo) {
-        photoMetadata = await this.expensePhotoService.upload(
-          userId,
-          expenseReference.id,
-          photo,
-        );
-      }
-
-      await setDoc(expenseReference, {
-        ...expense,
-        ...(photoMetadata ?? {}),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error: unknown) {
-      if (photoMetadata) {
-        await this.expensePhotoService
-          .delete(photoMetadata.photoStoragePath)
-          .catch(() => undefined);
-      }
-
-      throw error;
-    }
+    await setDoc(expenseReference, {
+      ...expense,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
   }
 
-  async deleteExpense(
-    userId: string,
-    expenseId: string,
-    photoStoragePath: string | null = null,
-  ): Promise<void> {
+  async deleteExpense(userId: string, expenseId: string): Promise<void> {
     if (isLocalUserId(userId)) {
       await this.deleteLocalExpenses(new Set([expenseId]));
       return;
     }
 
     await deleteDoc(doc(firestore, `users/${userId}/expenses/${expenseId}`));
-
-    if (photoStoragePath) {
-      await this.expensePhotoService.delete(photoStoragePath).catch(() => undefined);
-    }
   }
 
   async deleteExpenses(
@@ -148,24 +103,12 @@ export class ExpenseService {
       await batch.commit();
     }
 
-    await Promise.all(
-      expenses
-        .map((expense) => expense.photoStoragePath)
-        .filter(
-          (path): path is string =>
-            typeof path === 'string' && path.length > 0,
-        )
-        .map((path) =>
-          this.expensePhotoService.delete(path).catch(() => undefined),
-        ),
-    );
   }
 
   async updateExpense(
     userId: string,
     expenseId: string,
     expense: ExpenseDraft,
-    photoUpdate: ExpensePhotoUpdate = { action: 'keep' },
   ): Promise<void> {
     if (isLocalUserId(userId)) {
       await this.localData.write((data) => ({
@@ -182,39 +125,10 @@ export class ExpenseService {
       return;
     }
 
-    let photoFields: {
-      photoStoragePath?: unknown;
-      photoFileName?: unknown;
-      photoContentType?: unknown;
-    } = {};
-
-    if (photoUpdate.action === 'replace') {
-      photoFields = await this.expensePhotoService.upload(
-        userId,
-        expenseId,
-        photoUpdate.file,
-      );
-    } else if (photoUpdate.action === 'remove') {
-      photoFields = {
-        photoStoragePath: deleteField(),
-        photoFileName: deleteField(),
-        photoContentType: deleteField(),
-      };
-    }
-
     await updateDoc(doc(firestore, `users/${userId}/expenses/${expenseId}`), {
       ...expense,
-      ...photoFields,
       updatedAt: serverTimestamp(),
     });
-
-    if (photoUpdate.action === 'remove') {
-      await this.expensePhotoService
-        .delete(
-          `users/${userId}/expenses/${expenseId}/receipt`,
-        )
-        .catch(() => undefined);
-    }
   }
 
   dateToTimestamp(date: string): Timestamp {

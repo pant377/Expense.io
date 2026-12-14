@@ -8,7 +8,6 @@ import {
 
 import { CurrencyService } from '../currency/currency.service';
 import { firestore } from '../firebase/firebase.client';
-import { ExpensePhotoService } from '../expenses/expense-photo';
 import { LocalDataService } from '../local/local-data.service';
 import { isLocalUserId } from '../local/local-user';
 
@@ -26,7 +25,6 @@ const SETTINGS_DOCUMENTS = [
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {
-  private readonly expensePhotoService = inject(ExpensePhotoService);
   private readonly currencyService = inject(CurrencyService);
   private readonly localData = inject(LocalDataService);
 
@@ -51,8 +49,6 @@ export class AccountService {
   }
 
   private async deleteAccountData(userId: string): Promise<void> {
-    await this.expensePhotoService.deleteUserPhotos(userId);
-
     const [expenses, recurringExpenses, piggyBanks] = await Promise.all([
       getDocs(collection(firestore, `users/${userId}/expenses`)),
       getDocs(collection(firestore, `users/${userId}/recurring-expenses`)),
@@ -91,8 +87,6 @@ export class AccountService {
       );
       return;
     }
-
-    await this.expensePhotoService.deleteUserPhotos(userId);
 
     const expenses = await getDocs(collection(firestore, `users/${userId}/expenses`));
     const references = expenses.docs.map((expense) => expense.ref);
